@@ -1,0 +1,8 @@
+Ref/
+data/
+skills/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+run.bat

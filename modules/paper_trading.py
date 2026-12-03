@@ -16,7 +16,8 @@ from modules.data_fetcher import resolve_symbol
 from modules.agent_debate import run_agent_debate
 from modules.risk_manager import calculate_position_size, calculate_risk_reward
 
-STATE_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'paper_trading.json')
+_LOCAL_STATE_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'paper_trading.json')
+STATE_FILE = '/tmp/paper_trading.json' if os.environ.get('VERCEL') else _LOCAL_STATE_FILE
 INITIAL_CAPITAL = 50000.0
 FRICTION_PCT = 0.0005  # 0.05% per trade for STT, GST & Slippage
 

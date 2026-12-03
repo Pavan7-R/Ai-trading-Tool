@@ -1,6 +1,7 @@
 # ============================================================
-# AI TradePro - ML Price Predictor
-# Uses RandomForest + XGBoost to predict next-day direction
+# AI TradePro - ML Price Predictor (Lightweight Pure-NumPy)
+# Uses Bagged Decision Stumps + Regularized Logistic Model
+# Zero heavy binary dependencies (Vercel-safe < 500 MB)
 # ============================================================
 import warnings
 warnings.filterwarnings('ignore')
@@ -8,21 +9,8 @@ warnings.filterwarnings('ignore')
 import yfinance as yf
 import pandas as pd
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import accuracy_score
-import joblib
-import os
 
-try:
-    import xgboost as xgb
-    XGB_AVAILABLE = True
-except ImportError:
-    XGB_AVAILABLE = False
-
-
-MODELS_DIR = os.path.join(os.path.dirname(__file__), '..', 'models')
-os.makedirs(MODELS_DIR, exist_ok=True)
+from modules.data_fetcher import resolve_symbol
 
 
 def _make_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -72,19 +60,67 @@ FEATURES = [
 ]
 
 
-from modules.data_fetcher import resolve_symbol
+def _fit_predict_ensemble(X_train: np.ndarray, y_train: np.ndarray,
+                          X_test: np.ndarray, X_last: np.ndarray):
+    """
+    Lightweight pure-NumPy L2-regularized Logistic Regression + Bagged Stumps.
+    """
+    mean = X_train.mean(axis=0)
+    std = X_train.std(axis=0) + 1e-8
+    Xtr = (X_train - mean) / std
+    Xte = (X_test - mean) / std
+    Xla = (X_last - mean) / std
+
+    # 1. L2-regularized Logistic Regression via Newton/GD
+    n_features = Xtr.shape[1]
+    w = np.zeros(n_features, dtype=float)
+    b = 0.0
+    lr = 0.15
+    reg = 0.05
+    for _ in range(250):
+        z = np.clip(Xtr @ w + b, -20, 20)
+        p = 1.0 / (1.0 + np.exp(-z))
+        err = p - y_train
+        grad_w = (Xtr.T @ err) / len(y_train) + reg * w
+        grad_b = float(err.mean())
+        w -= lr * grad_w
+        b -= lr * grad_b
+
+    def _logistic_prob(X_in: np.ndarray) -> np.ndarray:
+        z = np.clip(X_in @ w + b, -20, 20)
+        return 1.0 / (1.0 + np.exp(-z))
+
+    # 2. Bagged Decision Stumps across features
+    stumps = []
+    for col in range(n_features):
+        vals = Xtr[:, col]
+        qs = np.quantile(vals, [0.25, 0.5, 0.75])
+        best_acc = -1.0
+        best_stump = (col, float(qs[1]), 1)
+        for thr in qs:
+            for polarity in (1, -1):
+                preds = ((vals >= thr) if polarity == 1 else (vals < thr)).astype(int)
+                acc = float((preds == y_train).mean())
+                if acc > best_acc:
+                    best_acc = acc
+                    best_stump = (col, float(thr), polarity)
+        stumps.append(best_stump)
+
+    def _stump_prob(X_in: np.ndarray) -> np.ndarray:
+        votes = np.zeros(len(X_in), dtype=float)
+        for col, thr, pol in stumps:
+            v = ((X_in[:, col] >= thr) if pol == 1 else (X_in[:, col] < thr)).astype(float)
+            votes += v
+        return votes / len(stumps)
+
+    p_test = 0.6 * _logistic_prob(Xte) + 0.4 * _stump_prob(Xte)
+    p_last = float(0.6 * _logistic_prob(Xla)[0] + 0.4 * _stump_prob(Xla)[0])
+    return p_test, p_last
 
 
 def predict_next_day(symbol: str) -> dict:
     """
-    Predict next-day price direction using RandomForest.
-
-    Returns:
-        direction: 'UP' | 'DOWN'
-        probability: float 0-1
-        predicted_change_pct: float
-        model_accuracy: float
-        features_used: list[str]
+    Predict next-day price direction using lightweight pure-NumPy ML ensemble.
     """
     sym = resolve_symbol(symbol)
     try:
@@ -99,47 +135,39 @@ def predict_next_day(symbol: str) -> dict:
 
         if isinstance(df.columns, pd.MultiIndex):
             df.columns = df.columns.get_level_values(0)
+        df = df.dropna(subset=['Close', 'High', 'Low'])
 
         df = _make_features(df).dropna()
 
         if len(df) < 50:
             return _default_prediction('Not enough history (need 50+ rows)')
 
-        X = df[FEATURES].values
-        y = df['target'].values
+        X = df[FEATURES].values.astype(float)
+        y = df['target'].values.astype(int)
 
-        split  = int(len(X) * 0.8)
+        split = int(len(X) * 0.8)
         X_train, X_test = X[:split], X[split:]
         y_train, y_test = y[:split], y[split:]
 
-        scaler  = StandardScaler()
-        X_train = scaler.fit_transform(X_train)
-        X_test  = scaler.transform(X_test)
+        p_test, p_up = _fit_predict_ensemble(X_train, y_train, X_test, X[-1].reshape(1, -1))
+        test_preds = (p_test >= 0.5).astype(int)
+        accuracy = float((test_preds == y_test).mean()) if len(y_test) else 0.5
 
-        model = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
-        model.fit(X_train, y_train)
+        direction = 'UP' if p_up >= 0.5 else 'DOWN'
+        proba = p_up if direction == 'UP' else (1.0 - p_up)
 
-        accuracy = float(accuracy_score(y_test, model.predict(X_test)))
-
-        # Predict on the most recent data point
-        last_X   = scaler.transform(X[-1].reshape(1, -1))
-        pred     = model.predict(last_X)[0]
-        proba    = float(model.predict_proba(last_X)[0][pred])
-        direction = 'UP' if pred == 1 else 'DOWN'
-
-        # Rough predicted change based on recent average
         recent_changes = df['returns_1d'].tail(20)
-        avg_up   = float(recent_changes[recent_changes > 0].mean() * 100)
-        avg_down = float(recent_changes[recent_changes < 0].mean() * 100)
+        avg_up = float(recent_changes[recent_changes > 0].mean() * 100) if (recent_changes > 0).any() else 0.5
+        avg_down = float(recent_changes[recent_changes < 0].mean() * 100) if (recent_changes < 0).any() else -0.5
         predicted_change = avg_up if direction == 'UP' else avg_down
 
         return {
-            'symbol':              symbol,
-            'direction':           direction,
-            'probability':         round(proba, 4),
-            'predicted_change_pct': round(predicted_change, 2),
-            'model_accuracy':      round(accuracy, 4),
-            'features_used':       FEATURES,
+            'symbol':               symbol,
+            'direction':            direction,
+            'probability':          round(float(proba), 4),
+            'predicted_change_pct': round(float(predicted_change), 2),
+            'model_accuracy':       round(accuracy, 4),
+            'features_used':        FEATURES,
         }
 
     except Exception as e:
@@ -149,10 +177,10 @@ def predict_next_day(symbol: str) -> dict:
 
 def _default_prediction(reason: str) -> dict:
     return {
-        'direction':           'UNKNOWN',
-        'probability':         0.5,
+        'direction':            'UNKNOWN',
+        'probability':          0.5,
         'predicted_change_pct': 0.0,
-        'model_accuracy':      0.0,
-        'features_used':       FEATURES,
-        'error':               reason,
+        'model_accuracy':       0.0,
+        'features_used':        FEATURES,
+        'error':                reason,
     }
