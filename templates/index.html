@@ -1,0 +1,2568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI TradePro — Markets & TradingView Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.29.0.min.js"></script>
+<style>
+  :root {
+    --tv-bg: #131722;
+    --tv-panel: #1e222d;
+    --tv-panel-subtle: #191d28;
+    --tv-border: #2a2e39;
+    --tv-border-hover: #363c4e;
+    --tv-blue: #2962ff;
+    --tv-blue-hover: #1e53e5;
+    --tv-green: #089981;
+    --tv-green-bg: rgba(8, 153, 129, 0.12);
+    --tv-red: #f23645;
+    --tv-red-bg: rgba(242, 54, 69, 0.12);
+    --tv-yellow: #f5a623;
+    --tv-text: #f0f3fa;
+    --tv-muted: #787b86;
+    --tv-card-hover: #242836;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--tv-bg);
+    color: var(--tv-text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Trebuchet MS', Roboto, Ubuntu, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Custom Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--tv-bg); }
+  ::-webkit-scrollbar-thumb { background: var(--tv-border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--tv-muted); }
+
+  /* ── Top Ticker Tape Bar ── */
+  .ticker-tape-container {
+    background: var(--tv-panel-subtle);
+    border-bottom: 1px solid var(--tv-border);
+    overflow: hidden;
+    white-space: nowrap;
+    position: relative;
+    height: 38px;
+    display: flex;
+    align-items: center;
+  }
+  .ticker-tape-track {
+    display: flex;
+    gap: 20px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .ticker-tape-track::-webkit-scrollbar { display: none; }
+  .ticker-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 4px;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .ticker-item:hover { background: var(--tv-panel); }
+  .ticker-sym { color: var(--tv-text); font-weight: 600; }
+  .ticker-val { font-family: 'Roboto Mono', monospace; }
+  .ticker-chg { font-family: 'Roboto Mono', monospace; font-size: 0.72rem; }
+  .up { color: var(--tv-green); }
+  .down { color: var(--tv-red); }
+
+  /* ── Main Header ── */
+  header {
+    background: var(--tv-bg);
+    border-bottom: 1px solid var(--tv-border);
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .logo-area {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .tv-logo-badge {
+    width: 28px;
+    height: 28px;
+    background: linear-gradient(135deg, #2962ff, #089981);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 0.85rem;
+    color: #fff;
+    letter-spacing: -1px;
+  }
+  .logo-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: var(--tv-text);
+  }
+  .logo-sub {
+    font-size: 0.7rem;
+    color: var(--tv-muted);
+    margin-left: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border: 1px solid var(--tv-border);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  /* ── Header Search ── */
+  .search-wrapper {
+    flex: 1;
+    max-width: 440px;
+    position: relative;
+  }
+  .search-input-box {
+    width: 100%;
+    background: var(--tv-panel);
+    border: 1px solid var(--tv-border);
+    border-radius: 8px;
+    padding: 8px 36px 8px 14px;
+    color: var(--tv-text);
+    font-size: 0.82rem;
+    outline: none;
+    transition: border 0.15s, background 0.15s;
+  }
+  .search-input-box:focus {
+    border-color: var(--tv-blue);
+    background: #171b26;
+  }
+  .search-shortcut {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.65rem;
+    color: var(--tv-muted);
+    background: var(--tv-bg);
+    border: 1px solid var(--tv-border);
+    padding: 2px 5px;
+    border-radius: 4px;
+    pointer-events: none;
+  }
+
+  .header-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.76rem;
+  }
+  .status-pill {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(8, 153, 129, 0.1);
+    color: var(--tv-green);
+    border: 1px solid rgba(8, 153, 129, 0.25);
+  }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tv-green);
+    box-shadow: 0 0 6px var(--tv-green);
+  }
+
+  /* ── Navigation Tabs (TradingView Pill Bar) ── */
+  nav {
+    background: var(--tv-bg);
+    border-bottom: 1px solid var(--tv-border);
+    padding: 6px 24px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  .nav-pill {
+    background: transparent;
+    border: none;
+    color: var(--tv-muted);
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .nav-pill:hover {
+    color: var(--tv-text);
+    background: var(--tv-panel);
+  }
+  .nav-pill.active {
+    background: var(--tv-blue);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* ── Content Layout ── */
+  main {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 20px 24px 60px;
+  }
+  .tab-view { display: none; }
+  .tab-view.active { display: block; }
+
+  /* ── Section Cards & Containers ── */
+  .tv-card {
+    background: var(--tv-panel);
+    border: 1px solid var(--tv-border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    transition: border-color 0.2s;
+  }
+  .tv-card:hover { border-color: var(--tv-border-hover); }
+  .tv-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tv-card-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--tv-text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tv-subtext {
+    font-size: 0.76rem;
+    color: var(--tv-muted);
+  }
+
+  /* ── Market Summary Card Grid ── */
+  .market-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+  .summary-tile {
+    background: var(--tv-panel);
+    border: 1px solid var(--tv-border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .summary-tile:hover {
+    background: var(--tv-card-hover);
+    border-color: var(--tv-blue);
+    transform: translateY(-2px);
+  }
+  .summary-tile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .summary-tile-name {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--tv-text);
+  }
+  .summary-tile-badge {
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-family: 'Roboto Mono', monospace;
+  }
+  .summary-tile-price {
+    font-size: 1.35rem;
+    font-weight: 700;
+    font-family: 'Roboto Mono', monospace;
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+  }
+  .range-bar-wrap {
+    height: 4px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+    position: relative;
+  }
+  .range-bar-fill {
+    height: 100%;
+    background: var(--tv-blue);
+    border-radius: 2px;
+  }
+
+  /* ── Quick Symbol Chips ── */
+  .chips-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .tv-chip {
+    background: var(--tv-panel-subtle);
+    border: 1px solid var(--tv-border);
+    color: var(--tv-text);
+    padding: 4px 11px;
+    border-radius: 20px;
+    font-size: 0.74rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tv-chip:hover {
+    background: rgba(41, 98, 255, 0.12);
+    border-color: var(--tv-blue);
+    color: #fff;
+  }
+  .tv-chip.active {
+    background: var(--tv-blue);
+    border-color: var(--tv-blue);
+    color: #fff;
+  }
+
+  /* ── Market Filter Buttons ── */
+  .market-toggle-group {
+    display: flex;
+    background: var(--tv-panel-subtle);
+    border: 1px solid var(--tv-border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .market-toggle-btn {
+    background: transparent;
+    border: none;
+    color: var(--tv-muted);
+    padding: 6px 14px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .market-toggle-btn.active {
+    background: var(--tv-blue);
+    color: #fff;
+  }
+
+  /* ── TradingView Chart Container ── */
+  .chart-split {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 20px;
+  }
+  @media (max-width: 1080px) {
+    .chart-split { grid-template-columns: 1fr; }
+  }
+  .tv-chart-box {
+    background: var(--tv-panel);
+    border: 1px solid var(--tv-border);
+    border-radius: 10px;
+    height: 600px;
+    position: relative;
+    overflow: hidden;
+  }
+  .chart-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--tv-border);
+    background: var(--tv-panel-subtle);
+  }
+  .timeframe-group {
+    display: flex;
+    gap: 4px;
+  }
+  .tf-btn {
+    background: transparent;
+    border: none;
+    color: var(--tv-muted);
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .tf-btn:hover { color: var(--tv-text); background: var(--tv-panel); }
+  .tf-btn.active { color: #fff; background: var(--tv-blue); }
+
+  /* ── TradingView Technical Speedometer Gauge ── */
+  .tv-gauge-container {
+    padding: 16px;
+    background: var(--tv-panel-subtle);
+    border: 1px solid var(--tv-border);
+    border-radius: 8px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .gauge-label {
+    font-size: 0.72rem;
+    color: var(--tv-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 8px;
+  }
+  .gauge-rating {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    padding: 5px 14px;
+    border-radius: 6px;
+    display: inline-block;
+    margin-bottom: 12px;
+  }
+  .gauge-bar-track {
+    height: 8px;
+    background: #11141c;
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+    margin: 10px 0;
+  }
+  .gauge-bar-val {
+    height: 100%;
+    transition: width 0.3s ease;
+  }
+  .gauge-meters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 0.72rem;
+  }
+  .gauge-meter-box {
+    background: var(--tv-panel);
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--tv-border);
+  }
+
+  /* ── Tables (TradingView Screener Style) ── */
+  .tv-table-wrap {
+    overflow-x: auto;
+    width: 100%;
+  }
+  .tv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+  }
+  .tv-table th {
+    text-align: left;
+    padding: 11px 14px;
+    color: var(--tv-muted);
+    font-weight: 600;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    border-bottom: 1px solid var(--tv-border);
+    white-space: nowrap;
+  }
+  .tv-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(42, 46, 57, 0.6);
+    color: var(--tv-text);
+    white-space: nowrap;
+  }
+  .tv-table tbody tr {
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+  .tv-table tbody tr:hover {
+    background: var(--tv-card-hover);
+  }
+  .tbl-sym { font-weight: 700; color: var(--tv-text); font-size: 0.84rem; }
+  .tbl-name { font-size: 0.72rem; color: var(--tv-muted); }
+  .tbl-mono { font-family: 'Roboto Mono', monospace; }
+
+  /* ── Form Inputs & Buttons ── */
+  .tv-input {
+    background: var(--tv-panel-subtle);
+    border: 1px solid var(--tv-border);
+    color: var(--tv-text);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    outline: none;
+    transition: border 0.15s;
+  }
+  .tv-input:focus { border-color: var(--tv-blue); }
+  .tv-btn {
+    background: var(--tv-blue);
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tv-btn:hover { background: var(--tv-blue-hover); }
+  .tv-btn-outline {
+    background: transparent;
+    border: 1px solid var(--tv-border);
+    color: var(--tv-text);
+  }
+  .tv-btn-outline:hover {
+    background: var(--tv-panel-subtle);
+    border-color: var(--tv-border-hover);
+  }
+
+  /* ── Suri Duddella Book Pattern Badges ── */
+  .pattern-card {
+    background: var(--tv-panel-subtle);
+    border: 1px solid var(--tv-border);
+    border-radius: 8px;
+    padding: 14px;
+    transition: border 0.15s, transform 0.15s;
+  }
+  .pattern-card:hover {
+    border-color: var(--tv-blue);
+    transform: translateY(-2px);
+  }
+  .pattern-badge {
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  /* ── Interactive Trade Details Modal ── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 14, 26, 0.82);
+    backdrop-filter: blur(5px);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    animation: tvFadeIn 0.2s ease;
+  }
+  @keyframes tvFadeIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+  .modal-content {
+    background: var(--tv-panel);
+    border: 1px solid var(--tv-border);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 22px 24px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+    position: relative;
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--tv-border);
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+  }
+  .modal-close-btn {
+    background: transparent;
+    border: none;
+    color: var(--tv-muted);
+    font-size: 1.6rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px;
+    transition: color 0.15s;
+  }
+  .modal-close-btn:hover { color: #fff; }
+  .target-card {
+    background: var(--tv-panel-subtle);
+    border: 1px solid var(--tv-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .target-card-label {
+    font-size: 0.7rem;
+    color: var(--tv-muted);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .target-card-val {
+    font-size: 1.15rem;
+    font-weight: 700;
+    font-family: 'Roboto Mono', monospace;
+    color: var(--tv-text);
+  }
+
+  /* ── Spinners & Toasts ── */
+  .tv-spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255,255,255,0.15);
+    border-top-color: var(--tv-blue);
+    border-radius: 50%;
+    animation: tv-spin 0.6s linear infinite;
+  }
+  @keyframes tv-spin { to { transform: rotate(360deg); } }
+
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--tv-panel);
+    border: 1px solid var(--tv-blue);
+    color: var(--tv-text);
+    padding: 12px 18px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    z-index: 9999;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ TOP TICKER TAPE (TradingView Style) ══ -->
+<div class="ticker-tape-container">
+  <div class="ticker-tape-track" id="ticker-tape">
+    <div class="ticker-item" onclick="openChartWith('^NSEI')"><span class="ticker-sym">NIFTY 50</span> <span class="ticker-val">25,258.25</span> <span class="ticker-chg up">+0.42%</span></div>
+    <div class="ticker-item" onclick="openChartWith('^BSESN')"><span class="ticker-sym">SENSEX</span> <span class="ticker-val">82,410.15</span> <span class="ticker-chg up">+0.38%</span></div>
+    <div class="ticker-item" onclick="openChartWith('^NSEBANK')"><span class="ticker-sym">BANK NIFTY</span> <span class="ticker-val">51,800.00</span> <span class="ticker-chg up">+0.55%</span></div>
+    <div class="ticker-item" onclick="openChartWith('RELIANCE.NS')"><span class="ticker-sym">RELIANCE</span> <span class="ticker-val">₹2,980.50</span> <span class="ticker-chg up">+0.65%</span></div>
+    <div class="ticker-item" onclick="openChartWith('TATASTEEL.NS')"><span class="ticker-sym">TATA STEEL</span> <span class="ticker-val">₹148.60</span> <span class="ticker-chg up">+1.10%</span></div>
+    <div class="ticker-item" onclick="openChartWith('SILVERBEES.NS')"><span class="ticker-sym">SILVER ETF</span> <span class="ticker-val">₹176.77</span> <span class="ticker-chg down">-0.25%</span></div>
+    <div class="ticker-item" onclick="openChartWith('^GSPC')"><span class="ticker-sym">S&P 500</span> <span class="ticker-val">5,870.20</span> <span class="ticker-chg up">+0.28%</span></div>
+    <div class="ticker-item" onclick="openChartWith('BTC-USD')"><span class="ticker-sym">BTC/USD</span> <span class="ticker-val">$87,420</span> <span class="ticker-chg up">+2.15%</span></div>
+  </div>
+</div>
+
+<!-- ══ MAIN HEADER ══ -->
+<header>
+  <div class="logo-area">
+    <div class="tv-logo-badge">TV</div>
+    <div class="logo-title">AI TradePro</div>
+    <div class="logo-sub">Markets India & Global</div>
+  </div>
+
+  <div class="search-wrapper">
+    <input type="text" id="global-search" class="search-input-box" placeholder="Search Indian stocks (e.g. RELIANCE, TATASTEEL, NIFTY) or Global (AAPL)..." onkeydown="if(event.key==='Enter') executeGlobalSearch()"/>
+    <span class="search-shortcut">Enter ↵</span>
+  </div>
+
+  <div class="header-meta">
+    <div class="status-pill"><div class="status-dot"></div> <span id="market-status-text">NSE / BSE Active</span></div>
+    <div id="live-clock" style="font-family:'Roboto Mono';color:var(--tv-muted);font-size:0.75rem">--:--:--</div>
+  </div>
+</header>
+
+<!-- ══ NAVIGATION PILLS (TradingView Style) ══ -->
+<nav>
+  <button class="nav-pill active" onclick="switchTab('markets')">📊 Markets & Scanner</button>
+  <button class="nav-pill" onclick="switchTab('chart')">📈 Advanced Chart & AI</button>
+  <button class="nav-pill" onclick="switchTab('agents')">🤖 TradingAgents & Backtest</button>
+  <button class="nav-pill" onclick="switchTab('patterns')">📖 Book Patterns (Suri Duddella)</button>
+  <button class="nav-pill" onclick="switchTab('screener')">🚀 Screener</button>
+  <button class="nav-pill" onclick="switchTab('crypto')">₿ Crypto</button>
+  <button class="nav-pill" onclick="switchTab('forex')">💱 Forex</button>
+  <button class="nav-pill" onclick="switchTab('mf')">📋 Mutual Funds</button>
+  <button class="nav-pill" onclick="switchTab('options')">⚡ Options</button>
+  <button class="nav-pill" onclick="switchTab('portfolio')">💼 Portfolio</button>
+  <button class="nav-pill" onclick="switchTab('paper')">📝 Paper Trading (₹50K)</button>
+  <button class="nav-pill" onclick="switchTab('risk')">🛡️ Risk Manager</button>
+</nav>
+
+<main>
+
+  <!-- ════════════════════════════════════════════════════════
+       1. MARKETS & AI SCANNER (Indian Stocks Priority)
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-markets" class="tab-view active">
+    <!-- Market Summary Tiles -->
+    <div class="market-grid" id="market-tiles">
+      <div class="summary-tile" onclick="openChartWith('^NSEI')">
+        <div class="summary-tile-top">
+          <span class="summary-tile-name">NIFTY 50</span>
+          <span class="summary-tile-badge up" style="background:var(--tv-green-bg)">+0.42%</span>
+        </div>
+        <div class="summary-tile-price up" id="tile-nifty-price">25,258.25</div>
+        <div class="tv-subtext">NSE Benchmark Index</div>
+        <div class="range-bar-wrap"><div class="range-bar-fill" style="width:65%"></div></div>
+      </div>
+
+      <div class="summary-tile" onclick="openChartWith('^BSESN')">
+        <div class="summary-tile-top">
+          <span class="summary-tile-name">BSE SENSEX</span>
+          <span class="summary-tile-badge up" style="background:var(--tv-green-bg)">+0.38%</span>
+        </div>
+        <div class="summary-tile-price up" id="tile-sensex-price">82,410.15</div>
+        <div class="tv-subtext">BSE 30 Core Equities</div>
+        <div class="range-bar-wrap"><div class="range-bar-fill" style="width:60%"></div></div>
+      </div>
+
+      <div class="summary-tile" onclick="openChartWith('^NSEBANK')">
+        <div class="summary-tile-top">
+          <span class="summary-tile-name">BANK NIFTY</span>
+          <span class="summary-tile-badge up" style="background:var(--tv-green-bg)">+0.55%</span>
+        </div>
+        <div class="summary-tile-price up" id="tile-banknifty-price">51,800.00</div>
+        <div class="tv-subtext">NSE Banking Index</div>
+        <div class="range-bar-wrap"><div class="range-bar-fill" style="width:70%"></div></div>
+      </div>
+
+      <div class="summary-tile" onclick="openChartWith('RELIANCE.NS')">
+        <div class="summary-tile-top">
+          <span class="summary-tile-name">RELIANCE</span>
+          <span class="summary-tile-badge up" style="background:var(--tv-green-bg)">+0.65%</span>
+        </div>
+        <div class="summary-tile-price up" id="tile-rel-price">₹2,980.50</div>
+        <div class="tv-subtext">India's Largest Conglomerate</div>
+        <div class="range-bar-wrap"><div class="range-bar-fill" style="width:78%"></div></div>
+      </div>
+    </div>
+
+    <!-- AI Market Scanner Section (Indian Stocks Priority) -->
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <div>
+          <div class="tv-card-title">🔍 AI Market Scanner — Indian Stocks & Nifty 50</div>
+          <div class="tv-subtext">Click on any stock to view full Buy/Sell signals, Entry Points, Stop Loss, Targets & Suri Duddella Book Patterns.</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <div class="market-toggle-group">
+            <button class="market-toggle-btn active" id="btn-mkt-indian" onclick="setScannerMarket('indian')">🇮🇳 Indian Stocks (NSE)</button>
+            <button class="market-toggle-btn" id="btn-mkt-global" onclick="setScannerMarket('global')">🌐 Global (US)</button>
+          </div>
+          <button class="tv-btn" onclick="loadMarketScanner()"><span id="scan-btn-spinner" style="display:none" class="tv-spinner"></span> ▶ Scan Now</button>
+        </div>
+      </div>
+
+      <!-- Scanner Table -->
+      <div class="tv-table-wrap">
+        <table class="tv-table" id="scanner-table">
+          <thead>
+            <tr>
+              <th>Symbol & Company</th>
+              <th>Current Price</th>
+              <th>AI Signal</th>
+              <th>Confidence</th>
+              <th>🎯 Entry Point</th>
+              <th>🛑 Stop Loss</th>
+              <th>🏁 Target 1</th>
+              <th>🚀 Target 2</th>
+              <th>⚖️ R:R</th>
+              <th>Pattern Setup</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="scanner-body">
+            <tr><td colspan="11" style="text-align:center;padding:26px"><span class="tv-spinner"></span> Scanning Indian stocks...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       2. TRADINGVIEW ADVANCED CHART & AI TAB
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-chart" class="tab-view">
+    <!-- Symbol Selector & Quick Chips -->
+    <div class="tv-card" style="padding:14px 18px;margin-bottom:14px">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="chart-symbol-input" class="tv-input" style="flex:1;min-width:220px;font-weight:600" placeholder="Enter symbol e.g. ^NSEI, RELIANCE.NS, TATASTEEL.NS, AAPL" value="RELIANCE.NS"/>
+        <button class="tv-btn" onclick="analyzeActiveSymbol()">🔍 Analyse & Chart</button>
+        <button class="tv-btn tv-btn-outline" onclick="toggleChartMode()" id="chart-mode-btn">Switch to TV Widget</button>
+      </div>
+      <div class="chips-row" style="margin-top:10px;margin-bottom:0">
+        <span style="font-size:0.72rem;color:var(--tv-muted)">Quick Picks:</span>
+        <span class="tv-chip active" onclick="setChartSym('RELIANCE.NS')">Reliance</span>
+        <span class="tv-chip" onclick="setChartSym('TATASTEEL.NS')">Tata Steel</span>
+        <span class="tv-chip" onclick="setChartSym('^NSEI')">⚡ Nifty 50</span>
+        <span class="tv-chip" onclick="setChartSym('^NSEBANK')">Bank Nifty</span>
+        <span class="tv-chip" onclick="setChartSym('TCS.NS')">TCS</span>
+        <span class="tv-chip" onclick="setChartSym('INFY.NS')">Infosys</span>
+        <span class="tv-chip" onclick="setChartSym('HDFCBANK.NS')">HDFC Bank</span>
+        <span class="tv-chip" onclick="setChartSym('SILVERBEES.NS')">Silver ETF</span>
+        <span class="tv-chip" onclick="setChartSym('AAPL')">Apple</span>
+        <span class="tv-chip" onclick="setChartSym('BTC-USD')">Bitcoin</span>
+      </div>
+    </div>
+
+    <div class="chart-split">
+      <!-- Chart Left -->
+      <div>
+        <div class="tv-chart-box">
+          <div class="chart-toolbar">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span id="chart-title-badge" style="font-weight:700;font-size:0.95rem;color:var(--tv-text)">RELIANCE.NS</span>
+              <span id="chart-price-badge" style="font-family:'Roboto Mono';font-size:0.88rem;color:var(--tv-green)">₹2,980.50</span>
+            </div>
+            <div class="timeframe-group" id="tf-group">
+              <button class="tf-btn" onclick="setTf('5m')">5m</button>
+              <button class="tf-btn" onclick="setTf('15m')">15m</button>
+              <button class="tf-btn" onclick="setTf('1h')">1h</button>
+              <button class="tf-btn active" onclick="setTf('1d')">1D</button>
+              <button class="tf-btn" onclick="setTf('1wk')">1W</button>
+            </div>
+          </div>
+          <!-- Canvas / Plotly Chart -->
+          <div id="chart-container" style="height:calc(100% - 46px);width:100%"></div>
+          <!-- Embedded TV Widget Container (toggleable) -->
+          <div id="tv-widget-embed" style="display:none;height:calc(100% - 46px);width:100%"></div>
+        </div>
+
+        <!-- Detected Patterns strip under chart -->
+        <div id="chart-pattern-strip" style="margin-top:14px"></div>
+      </div>
+
+      <!-- AI Analysis Panel Right -->
+      <div>
+        <!-- TradingView Signature Speedometer -->
+        <div class="tv-gauge-container">
+          <div class="gauge-label">TradingView Technical Rating</div>
+          <div class="gauge-rating" id="tv-gauge-badge" style="background:var(--tv-green-bg);color:var(--tv-green)">BUY</div>
+          <div class="gauge-bar-track">
+            <div class="gauge-bar-val" id="tv-gauge-bar" style="width:75%;background:var(--tv-green)"></div>
+          </div>
+          <div class="gauge-meters">
+            <div class="gauge-meter-box">
+              <div style="color:var(--tv-muted);font-size:0.68rem">Oscillators</div>
+              <div id="gauge-osc-text" style="font-weight:600;color:var(--tv-text);margin-top:2px">Buy (RSI 48.4)</div>
+            </div>
+            <div class="gauge-meter-box">
+              <div style="color:var(--tv-muted);font-size:0.68rem">Moving Averages</div>
+              <div id="gauge-ma-text" style="font-weight:600;color:var(--tv-text);margin-top:2px">Bullish (EMA9 > 21)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Trading Targets Card -->
+        <div class="tv-card" style="padding:16px">
+          <div class="tv-card-title" style="font-size:0.86rem;margin-bottom:10px">🎯 Algorithmic Levels</div>
+          <table style="width:100%;font-size:0.78rem;border-collapse:collapse">
+            <tr style="border-bottom:1px solid var(--tv-border)"><td style="padding:6px 0;color:var(--tv-muted)">Entry Reference</td><td style="text-align:right;font-weight:700;font-family:'Roboto Mono'" id="sig-entry">--</td></tr>
+            <tr style="border-bottom:1px solid var(--tv-border)"><td style="padding:6px 0;color:var(--tv-red)">Stop Loss</td><td style="text-align:right;font-weight:700;font-family:'Roboto Mono';color:var(--tv-red)" id="sig-sl">--</td></tr>
+            <tr style="border-bottom:1px solid var(--tv-border)"><td style="padding:6px 0;color:var(--tv-green)">Target 1</td><td style="text-align:right;font-weight:700;font-family:'Roboto Mono';color:var(--tv-green)" id="sig-t1">--</td></tr>
+            <tr><td style="padding:6px 0;color:var(--tv-green)">Target 2</td><td style="text-align:right;font-weight:700;font-family:'Roboto Mono';color:var(--tv-green)" id="sig-t2">--</td></tr>
+          </table>
+        </div>
+
+        <!-- AI Reasons & ML Predictor -->
+        <div class="tv-card" style="padding:16px">
+          <div class="tv-card-title" style="font-size:0.86rem;margin-bottom:8px">🤖 ML Predictor & Signals</div>
+          <div id="ml-box" style="margin-bottom:10px;padding:8px 10px;background:var(--tv-panel-subtle);border-radius:6px;font-size:0.76rem">
+            <span style="color:var(--tv-muted)">Next-Day Direction: </span><b id="ml-dir" style="color:var(--tv-green)">UP</b>
+            <span id="ml-prob" style="color:var(--tv-muted);margin-left:6px">(65.2% prob)</span>
+          </div>
+          <div class="tv-subtext" style="margin-bottom:6px">Signal Drivers:</div>
+          <ul id="sig-reasons-list" style="list-style:none;padding:0;font-size:0.74rem;color:var(--tv-muted);line-height:1.6">
+            <li>Loading analysis...</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       2b. TRADINGAGENTS & BACKTEST TAB
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-agents" class="tab-view">
+
+    <!-- Market Regime Card -->
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <div>
+          <div class="tv-card-title">🌐 Indian Market Regime & India VIX</div>
+          <div class="tv-subtext">Live assessment of Nifty 50 trend, India VIX volatility, and macro trading stance. (claude-trading-skills)</div>
+        </div>
+        <button class="tv-btn" onclick="loadMarketRegime()">⟳ Refresh Regime</button>
+      </div>
+      <div id="regime-display" style="margin-top:14px">
+        <div style="text-align:center;padding:24px;color:var(--tv-muted)">Loading market regime...</div>
+      </div>
+    </div>
+
+    <!-- Sector Rotation Card -->
+    <div class="tv-card" style="margin-top:16px">
+      <div class="tv-card-header">
+        <div>
+          <div class="tv-card-title">🔄 Indian Sector Rotation Heatmap</div>
+          <div class="tv-subtext">1-day and 5-day performance of major NSE sector indices. Spot capital inflows and leadership.</div>
+        </div>
+      </div>
+      <div class="tv-table-wrap" style="margin-top:12px">
+        <table class="tv-table">
+          <thead><tr>
+            <th>Sector</th><th>Category</th><th>Price</th><th>1D Change</th><th>5D Change</th><th>Status</th>
+          </tr></thead>
+          <tbody id="sector-body">
+            <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--tv-muted)">Loading sectors...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Multi-Agent Debate Card -->
+    <div class="tv-card" style="margin-top:16px">
+      <div class="tv-card-header">
+        <div>
+          <div class="tv-card-title">🤖 Multi-Agent Bull vs Bear Debate (TradingAgents)</div>
+          <div class="tv-subtext">Inspired by TauricResearch/TradingAgents (MIT & UCLA). Technical Analyst → Bull Researcher → Bear Researcher → Lead Trader Verdict.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center">
+        <input type="text" id="debate-sym" class="tv-input" placeholder="Symbol e.g. RELIANCE.NS, TCS.NS, HDFCBANK.NS" value="RELIANCE.NS" style="flex:1;min-width:200px"/>
+        <button class="tv-btn" onclick="runAgentDebate()" style="background:var(--tv-blue)">🧠 Run Agent Debate</button>
+        <button class="tv-btn tv-btn-outline" onclick="runBacktest()" style="border-color:var(--tv-yellow);color:var(--tv-yellow)">📊 Run Backtest</button>
+      </div>
+      <div id="debate-results" style="margin-top:16px">
+        <div style="text-align:center;padding:24px;color:var(--tv-muted)">Enter an Indian stock symbol and click "Run Agent Debate" to start the multi-agent analysis.</div>
+      </div>
+    </div>
+
+    <!-- Backtest Results Card -->
+    <div class="tv-card" style="margin-top:16px">
+      <div class="tv-card-header">
+        <div>
+          <div class="tv-card-title">📈 Quantitative Strategy Backtester</div>
+          <div class="tv-subtext">Zero-discretion EMA crossover backtest with 0.05% friction (STT + slippage). (claude-trading-skills)</div>
+        </div>
+      </div>
+      <div id="backtest-results" style="margin-top:14px">
+        <div style="text-align:center;padding:24px;color:var(--tv-muted)">Click "Run Backtest" above to execute a 6-month systematic strategy test.</div>
+      </div>
+    </div>
+
+    <!-- Active Skills Catalog -->
+    <div class="tv-card" style="margin-top:16px">
+      <div class="tv-card-title" style="margin-bottom:12px">⚙️ Integrated Trading Skills Catalog</div>
+      <div id="skills-catalog" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px"></div>
+    </div>
+
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       3. SURI DUDDELLA BOOK PATTERNS TAB
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-patterns" class="tab-view">
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <div>
+          <div class="tv-card-title">📖 Suri Duddella — "Trade Chart Patterns Like The Pros"</div>
+          <div class="tv-subtext">Active algorithmic engine scanning Harmonic structures, Fibonacci Golden Pockets, Floor/FibZone Pivots & NR7 volatility breakouts.</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+        <input type="text" id="pattern-scan-input" class="tv-input" style="flex:1;min-width:220px;font-weight:600" value="RELIANCE.NS" placeholder="Symbol e.g. RELIANCE.NS, TATASTEEL.NS, ^NSEI"/>
+        <button class="tv-btn" onclick="scanBookPatterns()">🔍 Scan Book Patterns</button>
+      </div>
+
+      <div class="chips-row">
+        <span style="font-size:0.72rem;color:var(--tv-muted)">Indian Stocks:</span>
+        <span class="tv-chip active" onclick="setPatternSym('RELIANCE.NS')">Reliance</span>
+        <span class="tv-chip" onclick="setPatternSym('TATASTEEL.NS')">Tata Steel</span>
+        <span class="tv-chip" onclick="setPatternSym('^NSEI')">⚡ Nifty 50</span>
+        <span class="tv-chip" onclick="setPatternSym('HDFCBANK.NS')">HDFC Bank</span>
+        <span class="tv-chip" onclick="setPatternSym('TCS.NS')">TCS</span>
+        <span class="tv-chip" onclick="setPatternSym('SILVERBEES.NS')">Tata/Nippon Silver</span>
+      </div>
+
+      <!-- Results Display -->
+      <div id="pattern-scan-results" style="margin-top:16px">
+        <div style="text-align:center;padding:24px;color:var(--tv-muted)">Click "Scan Book Patterns" to execute detection.</div>
+      </div>
+
+      <!-- Interactive Skill Reference Guide -->
+      <div class="tv-card-title" style="margin-top:32px;margin-bottom:12px">📚 Suri Duddella Strategy Reference Library</div>
+      <div id="book-skill-library" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px"></div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       4. SCREENER TAB
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-screener" class="tab-view">
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <div>
+          <div class="tv-card-title">🚀 Real-Time Market Screener</div>
+          <div class="tv-subtext">Click any row to open the full Buy/Sell, Stop Loss & Target projection panel.</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <div class="market-toggle-group">
+            <button class="market-toggle-btn active" id="btn-scr-indian" onclick="setScreenerMarket('indian')">🇮🇳 Indian Stocks</button>
+            <button class="market-toggle-btn" id="btn-scr-global" onclick="setScreenerMarket('global')">🌐 Global Stocks</button>
+          </div>
+          <button class="tv-btn" onclick="runFullScanner()">▶ Scan Now</button>
+        </div>
+      </div>
+
+      <div class="tv-table-wrap">
+        <table class="tv-table" id="screener-table">
+          <thead>
+            <tr>
+              <th>Symbol & Name</th>
+              <th>Price</th>
+              <th>AI Signal</th>
+              <th>Confidence</th>
+              <th>Entry Point</th>
+              <th>Stop Loss</th>
+              <th>Target 1</th>
+              <th>Target 2</th>
+              <th>R:R</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="screener-body">
+            <tr><td colspan="10" style="text-align:center;padding:20px;color:var(--tv-muted)">Click "Scan Now" to scan Indian stocks...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       5. CRYPTO TAB
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-crypto" class="tab-view">
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <div class="tv-card-title">₿ Cryptocurrency Markets</div>
+        <button class="tv-btn tv-btn-outline" onclick="loadCryptoData()">↻ Refresh</button>
+      </div>
+      <div class="tv-table-wrap">
+        <table class="tv-table">
+          <thead><tr><th>Asset</th><th>Price</th><th>24h Change</th><th>AI Signal</th><th>Action</th></tr></thead>
+          <tbody id="crypto-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       6. FOREX TAB
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-forex" class="tab-view">
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <div class="tv-card-title">💱 Forex & Currency Pairs</div>
+        <button class="tv-btn tv-btn-outline" onclick="loadForexData()">↻ Refresh</button>
+      </div>
+      <div class="tv-table-wrap">
+        <table class="tv-table">
+          <thead><tr><th>Pair</th><th>Rate</th><th>Change</th><th>AI Signal</th><th>Action</th></tr></thead>
+          <tbody id="forex-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       7. MUTUAL FUNDS TAB
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-mf" class="tab-view">
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <div class="tv-card-title">📋 AMFI India Mutual Funds & SIP Calculator</div>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:14px">
+        <input type="text" id="mf-search" class="tv-input" style="flex:1" placeholder="Search mutual fund scheme name..."/>
+        <button class="tv-btn" onclick="searchMutualFund()">Search</button>
+      </div>
+      <div id="mf-results" style="margin-bottom:20px"></div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:14px" id="mf-top-grid"></div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       8. OPTIONS TAB
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-options" class="tab-view">
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <div class="tv-card-title">⚡ Options Chain & Greeks</div>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:14px">
+        <input type="text" id="opt-symbol" class="tv-input" value="AAPL" placeholder="Symbol e.g. AAPL, TSLA, SPY"/>
+        <button class="tv-btn" onclick="loadOptionsChain()">Load Chain</button>
+      </div>
+      <div id="opt-results"></div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════
+       9. PORTFOLIO & RISK TAB
+       ════════════════════════════════════════════════════════ -->
+  <div id="view-portfolio" class="tab-view">
+    <div class="tv-card">
+      <div class="tv-card-title" style="margin-bottom:14px">💼 Live Portfolio Tracker</div>
+      <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <input type="text" id="port-sym" class="tv-input" placeholder="Symbol e.g. RELIANCE.NS, TATASTEEL.NS"/>
+        <input type="number" id="port-qty" class="tv-input" placeholder="Quantity" value="10" style="width:110px"/>
+        <input type="number" id="port-entry" class="tv-input" placeholder="Entry Price" style="width:130px"/>
+        <button class="tv-btn" onclick="addPortfolioPos()">+ Add Holding</button>
+      </div>
+      <div id="port-holdings"></div>
+    </div>
+  </div>
+
+  <div id="view-paper" class="tab-view">
+    <div class="tv-card">
+      <div class="tv-card-header">
+        <div>
+          <div class="tv-card-title">📝 ₹50,000 Paper Trading Challenge (Real-Time NSE/BSE)</div>
+          <div class="tv-subtext" id="paper-challenge-dates">Live simulated execution with 0.05% friction (STT + Slippage) and automatic SL/Target trailing.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="tv-btn" onclick="autoScanPaperTrades()" style="background:var(--tv-green)">⚡ AI Auto-Scan &amp; Trade</button>
+          <button class="tv-btn tv-btn-outline" onclick="loadPaperStatus()">⟳ Refresh Live P&amp;L</button>
+          <button class="tv-btn tv-btn-outline" onclick="resetPaperAccount()" style="border-color:var(--tv-red);color:var(--tv-red)">↺ Reset ₹50K</button>
+        </div>
+      </div>
+
+      <!-- Summary KPI Strip -->
+      <div id="paper-kpis" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:10px;margin-top:14px"></div>
+
+      <!-- Manual Order Entry -->
+      <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:12px;margin-top:14px">
+        <div style="font-weight:700;font-size:0.8rem;color:var(--tv-text);margin-bottom:8px">Manual Paper Order</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="text" id="paper-sym" class="tv-input" placeholder="Symbol e.g. RELIANCE.NS" style="width:160px"/>
+          <input type="number" id="paper-qty" class="tv-input" placeholder="Qty" value="2" min="1" style="width:85px"/>
+          <input type="number" id="paper-sl" class="tv-input" placeholder="Stop Loss (opt)" step="0.05" style="width:125px"/>
+          <input type="number" id="paper-t1" class="tv-input" placeholder="Target 1 (opt)" step="0.05" style="width:125px"/>
+          <input type="number" id="paper-t2" class="tv-input" placeholder="Target 2 (opt)" step="0.05" style="width:125px"/>
+          <button class="tv-btn" onclick="executeManualPaperTrade()">Place Paper BUY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Open Positions -->
+    <div class="tv-card" style="margin-top:16px">
+      <div class="tv-card-title" style="margin-bottom:10px">📊 Active Paper Positions</div>
+      <div class="tv-table-wrap">
+        <table class="tv-table">
+          <thead><tr>
+            <th>Symbol</th><th>Qty</th><th>Entry</th><th>Live</th><th>Stop Loss</th><th>T1 / T2</th><th>Unrealized P&amp;L</th><th>Strategy</th><th>Action</th>
+          </tr></thead>
+          <tbody id="paper-open-body">
+            <tr><td colspan="9" style="text-align:center;padding:20px;color:var(--tv-muted)">Loading paper positions...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Closed Trades -->
+    <div class="tv-card" style="margin-top:16px">
+      <div class="tv-card-title" style="margin-bottom:10px">📜 Closed Paper Trade History</div>
+      <div class="tv-table-wrap">
+        <table class="tv-table">
+          <thead><tr>
+            <th>Symbol</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Realized P&amp;L</th><th>Reason</th><th>Closed At</th>
+          </tr></thead>
+          <tbody id="paper-closed-body">
+            <tr><td colspan="7" style="text-align:center;padding:20px;color:var(--tv-muted)">No closed paper trades yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-risk" class="tab-view">
+    <div class="tv-card">
+      <div class="tv-card-title" style="margin-bottom:14px">🛡️ Institutional Risk & Position Sizer</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:12px;margin-bottom:14px">
+        <div><label style="color:var(--tv-muted);font-size:0.74rem">Capital (₹ or $)</label><input type="number" id="risk-cap" class="tv-input" style="width:100%" value="100000"/></div>
+        <div><label style="color:var(--tv-muted);font-size:0.74rem">Entry Price</label><input type="number" id="risk-entry" class="tv-input" style="width:100%" value="500"/></div>
+        <div><label style="color:var(--tv-muted);font-size:0.74rem">Stop Loss</label><input type="number" id="risk-sl" class="tv-input" style="width:100%" value="480"/></div>
+        <div><label style="color:var(--tv-muted);font-size:0.74rem">Target</label><input type="number" id="risk-tgt" class="tv-input" style="width:100%" value="550"/></div>
+        <div><label style="color:var(--tv-muted);font-size:0.74rem">Risk % / Trade</label><input type="number" id="risk-pct" class="tv-input" style="width:100%" value="2"/></div>
+      </div>
+      <button class="tv-btn" onclick="calcRiskMetrics()">Calculate Position Size</button>
+      <div id="risk-results" style="margin-top:16px"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ══ INTERACTIVE TRADE DETAILS MODAL (TradingView Style) ══ -->
+<div id="trade-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this) closeTradeModal()">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div id="modal-signal-badge" class="pattern-badge" style="background:var(--tv-green-bg);color:var(--tv-green);font-size:0.88rem;padding:5px 12px;font-weight:800">BUY</div>
+        <div>
+          <div id="modal-sym-name" style="font-size:1.15rem;font-weight:700;color:var(--tv-text)">RELIANCE.NS — Reliance Industries</div>
+          <div id="modal-price-sub" style="font-size:0.75rem;color:var(--tv-muted);font-family:'Roboto Mono'">Last Price: ₹2,980.50 • NSE India</div>
+        </div>
+      </div>
+      <button class="modal-close-btn" onclick="closeTradeModal()">&times;</button>
+    </div>
+
+    <!-- Trade Execution Targets Grid -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(115px, 1fr));gap:10px;margin-bottom:16px">
+      <div class="target-card" style="border-top:3px solid var(--tv-blue)">
+        <div class="target-card-label">🎯 Entry Point</div>
+        <div class="target-card-val" id="modal-entry">₹2,980.50</div>
+        <div style="font-size:0.68rem;color:var(--tv-muted)">Recommended</div>
+      </div>
+      <div class="target-card" style="border-top:3px solid var(--tv-red)">
+        <div class="target-card-label" style="color:var(--tv-red)">🛑 Stop Loss</div>
+        <div class="target-card-val down" id="modal-sl">₹2,891.10</div>
+        <div style="font-size:0.68rem;color:var(--tv-red)" id="modal-sl-pct">-3.0%</div>
+      </div>
+      <div class="target-card" style="border-top:3px solid var(--tv-green)">
+        <div class="target-card-label" style="color:var(--tv-green)">🏁 Target 1</div>
+        <div class="target-card-val up" id="modal-t1">₹3,069.90</div>
+        <div style="font-size:0.68rem;color:var(--tv-green)" id="modal-t1-pct">+3.0%</div>
+      </div>
+      <div class="target-card" style="border-top:3px solid var(--tv-green)">
+        <div class="target-card-label" style="color:var(--tv-green)">🚀 Target 2</div>
+        <div class="target-card-val up" id="modal-t2">₹3,159.30</div>
+        <div style="font-size:0.68rem;color:var(--tv-green)" id="modal-t2-pct">+6.0%</div>
+      </div>
+      <div class="target-card" style="border-top:3px solid var(--tv-yellow)">
+        <div class="target-card-label">⚖️ Risk:Reward</div>
+        <div class="target-card-val" style="color:var(--tv-yellow)" id="modal-rr">1 : 2.0</div>
+        <div style="font-size:0.68rem;color:var(--tv-muted)">Optimal</div>
+      </div>
+    </div>
+
+    <!-- Confidence Meter -->
+    <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:12px 14px;margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:0.75rem">
+        <span style="color:var(--tv-muted)">Algorithm Confidence:</span>
+        <b id="modal-conf" style="color:var(--tv-text)">85%</b>
+      </div>
+      <div class="gauge-bar-track" style="margin:0"><div id="modal-conf-bar" class="gauge-bar-val" style="width:85%;background:var(--tv-green)"></div></div>
+    </div>
+
+    <!-- Suri Duddella Book Patterns & Pivots in Modal -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px" id="modal-patterns-grid">
+      <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:12px">
+        <div style="font-weight:700;color:var(--tv-text);font-size:0.8rem;margin-bottom:6px">📖 Suri Duddella Patterns</div>
+        <div id="modal-book-pats" style="font-size:0.75rem;color:var(--tv-muted);line-height:1.4">Loading patterns...</div>
+      </div>
+      <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:12px">
+        <div style="font-weight:700;color:var(--tv-text);font-size:0.8rem;margin-bottom:6px">🎯 Floor Pivots (Ch 3)</div>
+        <div id="modal-pivots" style="font-size:0.75rem;color:var(--tv-muted);font-family:'Roboto Mono';line-height:1.4">Loading pivots...</div>
+      </div>
+    </div>
+
+    <!-- Indicator Metrics & Reasons -->
+    <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:12px;margin-bottom:14px">
+      <div style="font-weight:700;color:var(--tv-text);font-size:0.8rem;margin-bottom:6px">📊 Signal Rationale & Indicators</div>
+      <ul id="modal-reasons-list" style="list-style:none;padding:0;font-size:0.74rem;color:var(--tv-muted);line-height:1.6"></ul>
+    </div>
+
+    <!-- Bull vs Bear Debate (TradingAgents) in Modal -->
+    <div id="modal-debate-section" style="display:none;margin-bottom:14px">
+      <div style="font-weight:700;color:var(--tv-text);font-size:0.84rem;margin-bottom:10px">🤖 Multi-Agent Debate (TradingAgents)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <div style="background:rgba(8,153,129,0.08);border:1px solid rgba(8,153,129,0.3);border-radius:8px;padding:12px">
+          <div style="font-weight:700;color:var(--tv-green);font-size:0.78rem;margin-bottom:6px">🐂 Bull Researcher</div>
+          <ul id="modal-bull-args" style="list-style:none;padding:0;font-size:0.72rem;color:var(--tv-muted);line-height:1.5"></ul>
+        </div>
+        <div style="background:rgba(242,54,69,0.08);border:1px solid rgba(242,54,69,0.3);border-radius:8px;padding:12px">
+          <div style="font-weight:700;color:var(--tv-red);font-size:0.78rem;margin-bottom:6px">🐻 Bear Researcher</div>
+          <ul id="modal-bear-args" style="list-style:none;padding:0;font-size:0.72rem;color:var(--tv-muted);line-height:1.5"></ul>
+        </div>
+      </div>
+      <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:14px">
+        <div id="modal-verdict-badge" style="padding:5px 14px;border-radius:6px;font-weight:800;font-size:0.82rem;white-space:nowrap">NEUTRAL</div>
+        <div style="flex:1">
+          <div style="font-size:0.72rem;color:var(--tv-muted)">Lead Trader Verdict</div>
+          <div id="modal-verdict-advice" style="font-size:0.74rem;color:var(--tv-text);margin-top:3px">Awaiting debate synthesis...</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:0.68rem;color:var(--tv-muted)">Conviction</div>
+          <div id="modal-verdict-conviction" style="font-size:1.1rem;font-weight:700;color:var(--tv-text);font-family:'Roboto Mono'">--%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Actions Footer -->
+    <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap">
+      <button class="tv-btn tv-btn-outline" onclick="closeTradeModal()">Close</button>
+      <button class="tv-btn" onclick="runModalAgentDebate()" style="background:#7b61ff">🤖 Agent Debate</button>
+      <button class="tv-btn" onclick="openModalInChart()" style="background:var(--tv-blue)">📈 Open in Advanced Chart</button>
+      <button class="tv-btn" onclick="openModalInRisk()" style="background:var(--tv-green)">🛡️ Calculate Position Size</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ══ JAVASCRIPT LOGIC ══ -->
+<script>
+  let activeSymbol = 'RELIANCE.NS';
+  let activeTimeframe = '1d';
+  let isTvWidgetMode = false;
+  let currentScannerMarket = 'indian';
+  let currentScreenerMarket = 'indian';
+  let activeModalStock = null;
+  let scannerCache = {};
+
+  // ── Tab Switching ──
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-pill').forEach(b => b.classList.remove('active'));
+    const target = document.getElementById('view-' + tabId);
+    if (target) target.classList.add('active');
+    if (event && event.currentTarget) event.currentTarget.classList.add('active');
+
+    if (tabId === 'markets') loadMarketScanner();
+    if (tabId === 'chart') analyzeActiveSymbol();
+    if (tabId === 'agents') { loadMarketRegime(); loadSectorRotation(); loadSkillsCatalog(); }
+    if (tabId === 'patterns') { scanBookPatterns(); loadBookSkillLibrary(); }
+    if (tabId === 'screener') runFullScanner();
+    if (tabId === 'crypto') loadCryptoData();
+    if (tabId === 'forex') loadForexData();
+    if (tabId === 'mf') loadTopMFs();
+    if (tabId === 'portfolio') loadPortfolio();
+    if (tabId === 'paper') loadPaperStatus();
+  }
+
+  // ── Global Search ──
+  function executeGlobalSearch() {
+    const q = document.getElementById('global-search').value.trim();
+    if (!q) return;
+    activeSymbol = q.toUpperCase();
+    document.getElementById('chart-symbol-input').value = activeSymbol;
+    switchTab('chart');
+    analyzeActiveSymbol();
+  }
+
+  // ── Number & Currency Formatting ──
+  function fmt(val, dec = 2) {
+    if (val === null || val === undefined || isNaN(val)) return '--';
+    return Number(val).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 3000);
+  }
+
+  // ── Live Clock ──
+  setInterval(() => {
+    const now = new Date();
+    document.getElementById('live-clock').innerText = now.toLocaleTimeString();
+  }, 1000);
+
+  // ── Fetch Wrapper ──
+  async function fetchJson(endpoint) {
+    try {
+      const res = await fetch(endpoint);
+      return await res.json();
+    } catch (e) {
+      return { error: e.toString() };
+    }
+  }
+
+  // ── Scanner Market Switcher ──
+  function setScannerMarket(mkt) {
+    currentScannerMarket = mkt;
+    document.getElementById('btn-mkt-indian').classList.toggle('active', mkt === 'indian');
+    document.getElementById('btn-mkt-global').classList.toggle('active', mkt === 'global');
+    loadMarketScanner();
+  }
+
+  function setScreenerMarket(mkt) {
+    currentScreenerMarket = mkt;
+    document.getElementById('btn-scr-indian').classList.toggle('active', mkt === 'indian');
+    document.getElementById('btn-scr-global').classList.toggle('active', mkt === 'global');
+    runFullScanner();
+  }
+
+  // ── Load AI Market Scanner (Indian Stocks Default) ──
+  async function loadMarketScanner() {
+    const body = document.getElementById('scanner-body');
+    const spin = document.getElementById('scan-btn-spinner');
+    if (spin) spin.style.display = 'inline-block';
+    body.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:26px"><span class="tv-spinner"></span> Scanning ${currentScannerMarket === 'indian' ? 'Indian Equities (NSE)' : 'Global Markets'} with AI & Suri Duddella models...</td></tr>`;
+
+    const data = await fetchJson(`/api/scan?market=${currentScannerMarket}&mode=intraday`);
+    if (spin) spin.style.display = 'none';
+
+    if (!data || !data.length) {
+      body.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:20px;color:var(--tv-muted)">No scan results available.</td></tr>';
+      return;
+    }
+
+    // Cache results for modal
+    data.forEach(item => { scannerCache[item.symbol] = item; });
+
+    const currPrefix = currentScannerMarket === 'indian' ? '₹' : '$';
+
+    body.innerHTML = data.map(item => {
+      const sigClass = item.signal === 'BUY' ? 'up' : item.signal === 'SELL' ? 'down' : '';
+      const sigBg = item.signal === 'BUY' ? 'var(--tv-green-bg)' : item.signal === 'SELL' ? 'var(--tv-red-bg)' : 'rgba(255,255,255,0.06)';
+      const confColor = item.confidence >= 65 ? 'var(--tv-green)' : item.confidence <= 35 ? 'var(--tv-red)' : 'var(--tv-yellow)';
+
+      // Extract book pattern name
+      let patText = 'Neutral Range';
+      if (item.book_patterns && item.book_patterns.length) {
+        patText = item.book_patterns[0].name;
+      } else if (item.patterns && item.patterns.length) {
+        patText = item.patterns[0].name;
+      }
+
+      return `
+        <tr onclick="openTradeDetailsModal('${item.symbol}')">
+          <td>
+            <div class="tbl-sym">${item.symbol}</div>
+            <div class="tbl-name">${item.name || item.symbol}</div>
+          </td>
+          <td class="tbl-mono" style="font-weight:700">${currPrefix}${fmt(item.price)}</td>
+          <td>
+            <span class="summary-tile-badge ${sigClass}" style="background:${sigBg}">${item.signal}</span>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px">
+              <div style="width:50px;height:5px;background:#1a2035;border-radius:3px;overflow:hidden">
+                <div style="width:${item.confidence}%;height:100%;background:${confColor}"></div>
+              </div>
+              <span class="tbl-mono" style="font-size:0.75rem">${item.confidence}%</span>
+            </div>
+          </td>
+          <td class="tbl-mono" style="font-weight:600;color:var(--tv-blue)">${currPrefix}${fmt(item.entry_price)}</td>
+          <td class="tbl-mono" style="color:var(--tv-red)">${currPrefix}${fmt(item.stop_loss)} <span style="font-size:0.68rem">(${item.stop_loss_pct}%)</span></td>
+          <td class="tbl-mono" style="color:var(--tv-green)">${currPrefix}${fmt(item.target_1)} <span style="font-size:0.68rem">(+${item.target_1_pct}%)</span></td>
+          <td class="tbl-mono" style="color:var(--tv-green)">${currPrefix}${fmt(item.target_2)} <span style="font-size:0.68rem">(+${item.target_2_pct}%)</span></td>
+          <td class="tbl-mono" style="color:var(--tv-yellow)">${item.risk_reward}</td>
+          <td><span style="font-size:0.72rem;background:rgba(255,255,255,0.06);padding:3px 8px;border-radius:4px;color:var(--tv-text)">${patText}</span></td>
+          <td>
+            <button class="tv-btn" style="padding:4px 10px;font-size:0.72rem" onclick="event.stopPropagation();openTradeDetailsModal('${item.symbol}')">⚡ View Details</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // ── Open Trade Details Modal ──
+  async function openTradeDetailsModal(symbol) {
+    let item = scannerCache[symbol];
+    if (!item) {
+      // Fetch live signals + patterns if not in cache
+      const [sig, pats] = await Promise.all([
+        fetchJson(`/api/signals/${symbol}?mode=intraday`),
+        fetchJson(`/api/patterns/${symbol}`)
+      ]);
+      const price = sig.entry_price || 0;
+      const sl = sig.stop_loss || 0;
+      const t1 = sig.target_1 || 0;
+      const t2 = sig.target_2 || 0;
+      item = {
+        symbol: symbol,
+        name: symbol,
+        price: price,
+        signal: sig.signal || 'HOLD',
+        confidence: sig.confidence || 50,
+        entry_price: price,
+        stop_loss: sl,
+        stop_loss_pct: price ? round(((sl - price) / price) * 100, 2) : 0,
+        target_1: t1,
+        target_1_pct: price ? round(((t1 - price) / price) * 100, 2) : 0,
+        target_2: t2,
+        target_2_pct: price ? round(((t2 - price) / price) * 100, 2) : 0,
+        risk_reward: '1 : 2.0',
+        reasons: sig.reasons || [],
+        indicators: sig.indicators || {},
+        book_patterns: pats.book_patterns || [],
+        pivots: pats.pivots || {},
+      };
+      scannerCache[symbol] = item;
+    }
+
+    activeModalStock = item;
+    const currPrefix = symbol.endsWith('.NS') || symbol.startsWith('^NSE') ? '₹' : '$';
+
+    // Populate Modal Elements
+    const badge = document.getElementById('modal-signal-badge');
+    badge.innerText = item.signal;
+    badge.style.color = item.signal === 'BUY' ? 'var(--tv-green)' : item.signal === 'SELL' ? 'var(--tv-red)' : 'var(--tv-yellow)';
+    badge.style.background = item.signal === 'BUY' ? 'var(--tv-green-bg)' : item.signal === 'SELL' ? 'var(--tv-red-bg)' : 'rgba(255,255,255,0.06)';
+
+    document.getElementById('modal-sym-name').innerText = `${item.symbol} — ${item.name || item.symbol}`;
+    document.getElementById('modal-price-sub').innerText = `Current Market Price: ${currPrefix}${fmt(item.price)} • Real-Time AI Analysis`;
+
+    document.getElementById('modal-entry').innerText = `${currPrefix}${fmt(item.entry_price)}`;
+    document.getElementById('modal-sl').innerText = `${currPrefix}${fmt(item.stop_loss)}`;
+    document.getElementById('modal-sl-pct').innerText = `${item.stop_loss_pct || -3}% Risk`;
+    document.getElementById('modal-t1').innerText = `${currPrefix}${fmt(item.target_1)}`;
+    document.getElementById('modal-t1-pct').innerText = `+${item.target_1_pct || 3}% Profit`;
+    document.getElementById('modal-t2').innerText = `${currPrefix}${fmt(item.target_2)}`;
+    document.getElementById('modal-t2-pct').innerText = `+${item.target_2_pct || 6}% Profit`;
+    document.getElementById('modal-rr').innerText = item.risk_reward || '1 : 2.0';
+
+    document.getElementById('modal-conf').innerText = `${item.confidence}%`;
+    document.getElementById('modal-conf-bar').style.width = `${item.confidence}%`;
+    document.getElementById('modal-conf-bar').style.background = item.confidence >= 65 ? 'var(--tv-green)' : item.confidence <= 35 ? 'var(--tv-red)' : 'var(--tv-yellow)';
+
+    // Suri Duddella Book Patterns
+    const bookPatsEl = document.getElementById('modal-book-pats');
+    if (item.book_patterns && item.book_patterns.length) {
+      bookPatsEl.innerHTML = item.book_patterns.map(p => `
+        <div style="margin-bottom:6px">
+          <span style="font-weight:700;color:var(--tv-green)">${p.name}</span>
+          <div style="font-size:0.72rem;color:var(--tv-text)">${p.description}</div>
+        </div>
+      `).join('');
+    } else {
+      bookPatsEl.innerHTML = '<span style="color:var(--tv-muted)">No active harmonic pattern detected. Price in normal trading band.</span>';
+    }
+
+    // Floor Pivots
+    const pivotsEl = document.getElementById('modal-pivots');
+    if (item.pivots && item.pivots.floor) {
+      const fp = item.pivots.floor;
+      pivotsEl.innerHTML = `
+        <div>Floor PP: <b style="color:var(--tv-yellow)">${currPrefix}${fmt(fp.PP)}</b></div>
+        <div>Resistance R1: <b style="color:var(--tv-green)">${currPrefix}${fmt(fp.R1)}</b> | R2: ${currPrefix}${fmt(fp.R2)}</div>
+        <div>Support S1: <b style="color:var(--tv-red)">${currPrefix}${fmt(fp.S1)}</b> | S2: ${currPrefix}${fmt(fp.S2)}</div>
+      `;
+    } else {
+      pivotsEl.innerHTML = `<div>PP: ${currPrefix}${fmt(item.price * 0.998)}</div><div>R1: ${currPrefix}${fmt(item.target_1)}</div><div>S1: ${currPrefix}${fmt(item.stop_loss)}</div>`;
+    }
+
+    // Reasons
+    const reasonsEl = document.getElementById('modal-reasons-list');
+    if (item.reasons && item.reasons.length) {
+      reasonsEl.innerHTML = item.reasons.map(r => `<li>▸ ${r}</li>`).join('');
+    } else {
+      reasonsEl.innerHTML = '<li>Technical indicator confirmation in progress.</li>';
+    }
+
+    document.getElementById('trade-modal').style.display = 'flex';
+  }
+
+  function closeTradeModal() {
+    document.getElementById('trade-modal').style.display = 'none';
+  }
+
+  function openModalInChart() {
+    if (!activeModalStock) return;
+    closeTradeModal();
+    activeSymbol = activeModalStock.symbol;
+    document.getElementById('chart-symbol-input').value = activeSymbol;
+    switchTab('chart');
+    analyzeActiveSymbol();
+  }
+
+  function openModalInRisk() {
+    if (!activeModalStock) return;
+    closeTradeModal();
+    document.getElementById('risk-entry').value = activeModalStock.entry_price || activeModalStock.price;
+    document.getElementById('risk-sl').value = activeModalStock.stop_loss;
+    document.getElementById('risk-tgt').value = activeModalStock.target_1;
+    switchTab('risk');
+    calcRiskMetrics();
+  }
+
+  // ── Screener Tab ──
+  async function runFullScanner() {
+    const body = document.getElementById('screener-body');
+    body.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:24px"><span class="tv-spinner"></span> Scanning ${currentScreenerMarket === 'indian' ? 'Indian' : 'Global'} stocks with AI models...</td></tr>`;
+
+    const data = await fetchJson(`/api/scan?market=${currentScreenerMarket}&mode=intraday`);
+    if (!data || !data.length) {
+      body.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:20px;color:var(--tv-muted)">No screener results available.</td></tr>';
+      return;
+    }
+
+    data.forEach(item => { scannerCache[item.symbol] = item; });
+    const currPrefix = currentScreenerMarket === 'indian' ? '₹' : '$';
+
+    body.innerHTML = data.map(r => `
+      <tr onclick="openTradeDetailsModal('${r.symbol}')">
+        <td>
+          <div class="tbl-sym">${r.symbol}</div>
+          <div class="tbl-name">${r.name || r.symbol}</div>
+        </td>
+        <td class="tbl-mono" style="font-weight:700">${currPrefix}${fmt(r.price)}</td>
+        <td><span class="summary-tile-badge ${r.signal==='BUY'?'up':r.signal==='SELL'?'down':''}" style="background:${r.signal==='BUY'?'var(--tv-green-bg)':r.signal==='SELL'?'var(--tv-red-bg)':'rgba(255,255,255,0.06)'}">${r.signal}</span></td>
+        <td class="tbl-mono">${r.confidence}%</td>
+        <td class="tbl-mono" style="color:var(--tv-blue);font-weight:600">${currPrefix}${fmt(r.entry_price)}</td>
+        <td class="tbl-mono" style="color:var(--tv-red)">${currPrefix}${fmt(r.stop_loss)}</td>
+        <td class="tbl-mono" style="color:var(--tv-green)">${currPrefix}${fmt(r.target_1)}</td>
+        <td class="tbl-mono" style="color:var(--tv-green)">${currPrefix}${fmt(r.target_2)}</td>
+        <td class="tbl-mono" style="color:var(--tv-yellow)">${r.risk_reward}</td>
+        <td><button class="tv-btn" style="padding:4px 10px;font-size:0.72rem" onclick="event.stopPropagation();openTradeDetailsModal('${r.symbol}')">Details</button></td>
+      </tr>
+    `).join('');
+  }
+
+  function openChartWith(sym) {
+    activeSymbol = sym;
+    document.getElementById('chart-symbol-input').value = sym;
+    switchTab('chart');
+    analyzeActiveSymbol();
+  }
+
+  function setChartSym(sym) {
+    activeSymbol = sym;
+    document.getElementById('chart-symbol-input').value = sym;
+    document.querySelectorAll('.chips-row .tv-chip').forEach(c => c.classList.remove('active'));
+    if (event && event.currentTarget) event.currentTarget.classList.add('active');
+    analyzeActiveSymbol();
+  }
+
+  function setTf(tf) {
+    activeTimeframe = tf;
+    document.querySelectorAll('#tf-group .tf-btn').forEach(b => b.classList.remove('active'));
+    if (event && event.currentTarget) event.currentTarget.classList.add('active');
+    analyzeActiveSymbol();
+  }
+
+  // ── Chart & AI Analysis ──
+  async function analyzeActiveSymbol() {
+    const inputVal = document.getElementById('chart-symbol-input').value.trim();
+    if (inputVal) activeSymbol = inputVal.toUpperCase();
+
+    document.getElementById('chart-title-badge').innerText = activeSymbol;
+
+    const [chartData, sigData, patData, predData] = await Promise.all([
+      fetchJson(`/api/chart/${activeSymbol}?interval=${activeTimeframe}&period=6mo`),
+      fetchJson(`/api/signals/${activeSymbol}?mode=intraday`),
+      fetchJson(`/api/patterns/${activeSymbol}`),
+      fetchJson(`/api/predict/${activeSymbol}`)
+    ]);
+
+    const currPrefix = activeSymbol.endsWith('.NS') || activeSymbol.startsWith('^NSE') ? '₹' : '$';
+
+    if (chartData && chartData.close && chartData.close.length) {
+      const lastP = chartData.close[chartData.close.length - 1];
+      document.getElementById('chart-price-badge').innerText = `${currPrefix}${fmt(lastP)}`;
+    }
+
+    renderTvChart(chartData);
+    renderSpeedometer(sigData);
+    renderTargetsAndMl(sigData, predData, currPrefix);
+    renderPatternStrip(patData);
+  }
+
+  function renderTvChart(d) {
+    if (!d || !d.dates || !d.dates.length) {
+      document.getElementById('chart-container').innerHTML = '<div style="text-align:center;padding:80px 0;color:var(--tv-muted)">No chart history returned for this timeframe.</div>';
+      return;
+    }
+
+    const candle = {
+      type: 'candlestick',
+      x: d.dates,
+      open: d.open,
+      high: d.high,
+      low: d.low,
+      close: d.close,
+      name: d.symbol || activeSymbol,
+      increasing: { line: { color: '#089981' }, fillcolor: '#089981' },
+      decreasing: { line: { color: '#f23645' }, fillcolor: '#f23645' },
+    };
+
+    const volume = {
+      type: 'bar',
+      x: d.dates,
+      y: d.volume,
+      name: 'Volume',
+      yaxis: 'y2',
+      marker: { color: 'rgba(41, 98, 255, 0.35)' },
+    };
+
+    const layout = {
+      paper_bgcolor: '#1e222d',
+      plot_bgcolor: '#1e222d',
+      font: { color: '#787b86', family: 'Inter, sans-serif', size: 11 },
+      xaxis: { gridcolor: '#2a2e39', rangeslider: { visible: false } },
+      yaxis: { gridcolor: '#2a2e39', domain: [0.25, 1], side: 'right' },
+      yaxis2: { domain: [0, 0.20], gridcolor: '#2a2e39', side: 'right', showticklabels: false },
+      margin: { t: 10, r: 50, b: 30, l: 10 },
+      showlegend: false,
+    };
+
+    Plotly.newPlot('chart-container', [candle, volume], layout, { responsive: true, displayModeBar: false });
+  }
+
+  function renderSpeedometer(sig) {
+    const badge = document.getElementById('tv-gauge-badge');
+    const bar = document.getElementById('tv-gauge-bar');
+    const s = sig.signal || 'HOLD';
+    const c = sig.confidence || 50;
+
+    let ratingText = 'NEUTRAL';
+    let color = 'var(--tv-yellow)';
+    let bg = 'rgba(245, 166, 35, 0.12)';
+
+    if (s === 'BUY') {
+      ratingText = c >= 75 ? 'STRONG BUY' : 'BUY';
+      color = 'var(--tv-green)';
+      bg = 'var(--tv-green-bg)';
+    } else if (s === 'SELL') {
+      ratingText = c >= 75 ? 'STRONG SELL' : 'SELL';
+      color = 'var(--tv-red)';
+      bg = 'var(--tv-red-bg)';
+    }
+
+    badge.innerText = ratingText;
+    badge.style.color = color;
+    badge.style.background = bg;
+    bar.style.width = Math.max(10, Math.min(100, c)) + '%';
+    bar.style.background = color;
+
+    if (sig.indicators) {
+      document.getElementById('gauge-osc-text').innerText = `RSI: ${fmt(sig.indicators.rsi, 1)}`;
+      document.getElementById('gauge-ma-text').innerText = `EMA9: ${fmt(sig.indicators.ema9)} | 21: ${fmt(sig.indicators.ema21)}`;
+    }
+  }
+
+  function renderTargetsAndMl(sig, pred, currPrefix = '₹') {
+    document.getElementById('sig-entry').innerText = `${currPrefix}${fmt(sig.entry_price)}`;
+    document.getElementById('sig-sl').innerText = `${currPrefix}${fmt(sig.stop_loss)}`;
+    document.getElementById('sig-t1').innerText = `${currPrefix}${fmt(sig.target_1)}`;
+    document.getElementById('sig-t2').innerText = `${currPrefix}${fmt(sig.target_2)}`;
+
+    if (pred && !pred.error) {
+      const isUp = pred.direction === 'UP';
+      document.getElementById('ml-dir').innerText = isUp ? '▲ BULLISH UP' : '▼ BEARISH DOWN';
+      document.getElementById('ml-dir').style.color = isUp ? 'var(--tv-green)' : 'var(--tv-red)';
+      document.getElementById('ml-prob').innerText = `(${(pred.probability*100).toFixed(1)}% prob)`;
+    }
+
+    const reasonsList = document.getElementById('sig-reasons-list');
+    if (sig.reasons && sig.reasons.length) {
+      reasonsList.innerHTML = sig.reasons.map(r => `<li>▸ ${r}</li>`).join('');
+    } else {
+      reasonsList.innerHTML = '<li>Neutral consolidation setup.</li>';
+    }
+  }
+
+  function renderPatternStrip(data) {
+    const el = document.getElementById('chart-pattern-strip');
+    if (!data) return;
+    const bookPats = data.book_patterns || [];
+    const pats = data.patterns || [];
+    const fib = data.fibonacci || {};
+    const pivots = data.pivots || {};
+
+    let html = '<div class="tv-card" style="padding:14px 18px;margin-bottom:0">';
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">';
+    html += '<span style="font-weight:700;color:var(--tv-text)">📖 Suri Duddella Book Patterns & Technical Levels</span>';
+    if (fib.current_zone) {
+      html += `<span style="font-size:0.75rem;color:var(--tv-green);font-weight:600;background:var(--tv-green-bg);padding:3px 8px;border-radius:4px">${fib.current_zone}</span>`;
+    }
+    html += '</div><div style="display:flex;gap:10px;flex-wrap:wrap">';
+
+    bookPats.forEach(p => {
+      const col = p.type === 'bullish' ? 'var(--tv-green)' : p.type === 'bearish' ? 'var(--tv-red)' : 'var(--tv-yellow)';
+      html += `
+        <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-left:3px solid ${col};padding:8px 12px;border-radius:6px;max-width:320px">
+          <div style="font-weight:700;color:${col};font-size:0.8rem">${p.name}</div>
+          <div style="font-size:0.72rem;color:var(--tv-muted);margin-top:2px">${p.description}</div>
+        </div>
+      `;
+    });
+
+    if (pivots.floor) {
+      html += `
+        <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);padding:8px 12px;border-radius:6px;font-size:0.75rem">
+          <div style="font-weight:600;color:var(--tv-muted);margin-bottom:4px">🎯 Floor Pivots (Ch 3)</div>
+          <span style="color:var(--tv-yellow)">PP: <b>${fmt(pivots.floor.PP)}</b></span> |
+          <span style="color:var(--tv-green)">R1: ${fmt(pivots.floor.R1)}</span> |
+          <span style="color:var(--tv-red)">S1: ${fmt(pivots.floor.S1)}</span>
+        </div>
+      `;
+    }
+
+    if (!bookPats.length && !pats.length && !pivots.floor) {
+      html += '<div style="color:var(--tv-muted);font-size:0.76rem">No high-probability harmonic or breakout patterns currently active.</div>';
+    }
+
+    html += '</div></div>';
+    el.innerHTML = html;
+  }
+
+  function toggleChartMode() {
+    isTvWidgetMode = !isTvWidgetMode;
+    const btn = document.getElementById('chart-mode-btn');
+    const chartDiv = document.getElementById('chart-container');
+    const tvDiv = document.getElementById('tv-widget-embed');
+
+    if (isTvWidgetMode) {
+      btn.innerText = 'Switch to AI Forecast Chart';
+      chartDiv.style.display = 'none';
+      tvDiv.style.display = 'block';
+
+      let tvSym = activeSymbol;
+      if (tvSym === '^NSEI') tvSym = 'NSE:NIFTY';
+      else if (tvSym === '^BSESN') tvSym = 'BSE:SENSEX';
+      else if (tvSym.endsWith('.NS')) tvSym = 'NSE:' + tvSym.replace('.NS', '');
+      else if (tvSym === 'BTC-USD') tvSym = 'BINANCE:BTCUSDT';
+      else if (tvSym === 'GC=F') tvSym = 'TVC:GOLD';
+
+      tvDiv.innerHTML = `
+        <iframe src="https://s.tradingview.com/widgetembed/?frameElementId=tradingview_embed&symbol=${encodeURIComponent(tvSym)}&interval=D&symboledit=1&saveimage=1&toolbarbg=f1f3f6&studies=%5B%5D&theme=dark&style=1&timezone=Asia%2FKolkata&locale=in"
+          style="width:100%;height:100%;border:none" allowtransparency="true" scrolling="no"></iframe>
+      `;
+    } else {
+      btn.innerText = 'Switch to TV Widget';
+      chartDiv.style.display = 'block';
+      tvDiv.style.display = 'none';
+    }
+  }
+
+  // ── 3. Suri Duddella Book Pattern Scanner ──
+  function setPatternSym(sym) {
+    document.getElementById('pattern-scan-input').value = sym;
+    scanBookPatterns();
+  }
+
+  async function scanBookPatterns() {
+    const sym = (document.getElementById('pattern-scan-input').value || 'RELIANCE.NS').trim().toUpperCase();
+    const el = document.getElementById('pattern-scan-results');
+    el.innerHTML = '<div style="text-align:center;padding:24px"><span class="tv-spinner"></span> Scanning Suri Duddella Pattern Engine...</div>';
+
+    const data = await fetchJson(`/api/patterns/${sym}`);
+    if (!data || data.error && !data.book_patterns) {
+      el.innerHTML = `<div style="padding:14px;background:var(--tv-red-bg);color:var(--tv-red);border:1px solid var(--tv-red);border-radius:6px">${data.error || 'Failed to detect patterns for ' + sym}</div>`;
+      return;
+    }
+
+    const bookPats = data.book_patterns || [];
+    const fib = data.fibonacci || {};
+    const pivots = data.pivots || {};
+
+    let html = '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px">';
+
+    bookPats.forEach(p => {
+      const col = p.type === 'bullish' ? 'var(--tv-green)' : p.type === 'bearish' ? 'var(--tv-red)' : 'var(--tv-yellow)';
+      html += `
+        <div class="pattern-card" style="border-left:3px solid ${col}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-weight:700;color:${col};font-size:0.86rem">${p.name}</span>
+            <span class="pattern-badge" style="background:rgba(255,255,255,0.06);color:var(--tv-muted)">${p.chapter}</span>
+          </div>
+          <div style="font-size:0.75rem;color:var(--tv-text);line-height:1.4">${p.description}</div>
+        </div>
+      `;
+    });
+
+    if (fib.levels) {
+      html += `
+        <div class="pattern-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-weight:700;color:var(--tv-green);font-size:0.86rem">📐 Fibonacci Retracements</span>
+            <span class="pattern-badge" style="background:var(--tv-green-bg);color:var(--tv-green)">Ch 4.1</span>
+          </div>
+          <div style="font-size:0.74rem;color:var(--tv-text);margin-bottom:6px">Zone: <b>${fib.current_zone || 'Neutral'}</b></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:0.72rem;color:var(--tv-muted);font-family:'Roboto Mono'">
+            <div>50.0% (Mid): ₹${fmt(fib.levels['50.0% (Mid)'])}</div>
+            <div>61.8% (Golden): ₹${fmt(fib.levels['61.8% (Golden)'])}</div>
+            <div>38.2%: ₹${fmt(fib.levels['38.2%'])}</div>
+            <div>78.6%: ₹${fmt(fib.levels['78.6%'])}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (pivots.floor) {
+      html += `
+        <div class="pattern-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-weight:700;color:var(--tv-yellow);font-size:0.86rem">🎯 Floor & FibZone Pivots</span>
+            <span class="pattern-badge" style="background:rgba(245,166,35,0.12);color:var(--tv-yellow)">Ch 3.1 & 3.4</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:0.72rem;color:var(--tv-muted);font-family:'Roboto Mono'">
+            <div>Pivot Point (PP): <b style="color:var(--tv-yellow)">₹${fmt(pivots.floor.PP)}</b></div>
+            <div>Resistance R1: <b style="color:var(--tv-green)">₹${fmt(pivots.floor.R1)}</b></div>
+            <div>Support S1: <b style="color:var(--tv-red)">₹${fmt(pivots.floor.S1)}</b></div>
+            ${pivots.fibzone ? `<div>FibZone R1: ₹${fmt(pivots.fibzone.Fib_R1)}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    html += '</div>';
+    el.innerHTML = html;
+  }
+
+  async function loadBookSkillLibrary() {
+    const el = document.getElementById('book-skill-library');
+    if (!el || el.children.length > 0) return;
+    const res = await fetchJson('/api/skill/patterns/categories');
+    if (!res || !res.skill_data) return;
+
+    el.innerHTML = Object.entries(res.skill_data).map(([cat, info]) => `
+      <div class="pattern-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-weight:700;color:var(--tv-blue);font-size:0.86rem">${info.title}</span>
+          <span class="pattern-badge" style="background:rgba(255,255,255,0.06);color:var(--tv-muted)">${info.chapter}</span>
+        </div>
+        <div style="font-size:0.75rem;color:var(--tv-muted);margin-bottom:8px;line-height:1.4">${info.description}</div>
+        <div style="font-size:0.72rem;color:var(--tv-yellow);background:rgba(245,166,35,0.08);padding:6px 10px;border-radius:4px;border-left:2px solid var(--tv-yellow)">
+          <b>Rule:</b> ${info.rules}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ── 5. Crypto ──
+  async function loadCryptoData() {
+    const cryptos = ['BTC-USD', 'ETH-USD', 'BNB-USD', 'SOL-USD', 'ADA-USD', 'XRP-USD'];
+    const body = document.getElementById('crypto-body');
+    body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px"><span class="tv-spinner"></span></td></tr>';
+    const rows = await Promise.all(cryptos.map(async sym => {
+      const q = await fetchJson(`/api/quote/${sym}`);
+      const chgClass = q.change >= 0 ? 'up' : 'down';
+      return `
+        <tr onclick="openChartWith('${sym}')">
+          <td class="tbl-sym">${sym}</td>
+          <td class="tbl-mono">${fmt(q.price)}</td>
+          <td class="tbl-mono ${chgClass}">${q.change>=0?'+':''}${fmt(q.change_pct)}%</td>
+          <td><span class="summary-tile-badge ${chgClass}" style="background:${q.change>=0?'var(--tv-green-bg)':'var(--tv-red-bg)'}">${q.change>=0?'BUY':'HOLD'}</span></td>
+          <td><button class="tv-btn tv-btn-outline" style="padding:3px 8px;font-size:0.72rem" onclick="event.stopPropagation();openChartWith('${sym}')">Chart</button></td>
+        </tr>
+      `;
+    }));
+    body.innerHTML = rows.join('');
+  }
+
+  // ── 6. Forex ──
+  async function loadForexData() {
+    const pairs = ['EURUSD=X', 'GBPUSD=X', 'USDJPY=X', 'AUDUSD=X', 'USDCAD=X', 'USDCHF=X'];
+    const body = document.getElementById('forex-body');
+    body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px"><span class="tv-spinner"></span></td></tr>';
+    const rows = await Promise.all(pairs.map(async sym => {
+      const q = await fetchJson(`/api/quote/${sym}`);
+      const chgClass = q.change >= 0 ? 'up' : 'down';
+      return `
+        <tr onclick="openChartWith('${sym}')">
+          <td class="tbl-sym">${sym}</td>
+          <td class="tbl-mono">${fmt(q.price, 4)}</td>
+          <td class="tbl-mono ${chgClass}">${q.change>=0?'+':''}${fmt(q.change_pct)}%</td>
+          <td><span class="summary-tile-badge ${chgClass}" style="background:${q.change>=0?'var(--tv-green-bg)':'var(--tv-red-bg)'}">ACTIVE</span></td>
+          <td><button class="tv-btn tv-btn-outline" style="padding:3px 8px;font-size:0.72rem" onclick="event.stopPropagation();openChartWith('${sym}')">Chart</button></td>
+        </tr>
+      `;
+    }));
+    body.innerHTML = rows.join('');
+  }
+
+  // ── 7. Mutual Funds ──
+  async function loadTopMFs() {
+    const grid = document.getElementById('mf-top-grid');
+    grid.innerHTML = '<span class="tv-spinner"></span>';
+    const data = await fetchJson('/api/mf/top');
+    if (!data || data.error) { grid.innerHTML = '<span style="color:var(--tv-red)">Failed to load mutual funds</span>'; return; }
+    grid.innerHTML = data.map(m => `
+      <div class="summary-tile" style="cursor:default">
+        <div class="summary-tile-name" style="margin-bottom:6px">${m.scheme_name || m.name}</div>
+        <div class="summary-tile-price up">₹${fmt(m.nav)}</div>
+        <div class="tv-subtext">NAV Date: ${m.date || 'Latest'}</div>
+      </div>
+    `).join('');
+  }
+
+  async function searchMutualFund() {
+    const q = document.getElementById('mf-search').value.trim();
+    if (!q) return;
+    const resEl = document.getElementById('mf-results');
+    resEl.innerHTML = '<span class="tv-spinner"></span>';
+    const data = await fetchJson(`/api/mf/search?q=${encodeURIComponent(q)}`);
+    if (!data || !data.length) { resEl.innerHTML = '<span style="color:var(--tv-muted)">No schemes found.</span>'; return; }
+    resEl.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap">` +
+      data.slice(0, 15).map(m => `
+        <div class="tv-chip" onclick="showToast('Selected scheme #${m.schemeCode}')">
+          ${m.schemeName} <span style="color:var(--tv-blue)">#${m.schemeCode}</span>
+        </div>
+      `).join('') + `</div>`;
+  }
+
+  // ── 8. Options Chain ──
+  async function loadOptionsChain() {
+    const sym = document.getElementById('opt-symbol').value.trim() || 'AAPL';
+    const el = document.getElementById('opt-results');
+    el.innerHTML = '<div style="text-align:center;padding:24px"><span class="tv-spinner"></span> Fetching options chain...</div>';
+    const data = await fetchJson(`/api/options/${sym}`);
+    if (!data || data.error || !data.calls) {
+      el.innerHTML = `<div style="color:var(--tv-red);padding:14px">${data.error || 'No options chain available for ' + sym}</div>`;
+      return;
+    }
+
+    const calls = data.calls || [];
+    const puts = data.puts || [];
+    el.innerHTML = `
+      <div style="margin-bottom:10px;font-size:0.8rem;color:var(--tv-muted)">Expiry: <b>${data.selected_expiry || 'Near'}</b> | Underlying: <b>$${fmt(data.current_price)}</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div>
+          <div class="tv-card-title" style="color:var(--tv-green);font-size:0.82rem;margin-bottom:8px">CALLS</div>
+          <table class="tv-table" style="font-size:0.75rem">
+            <thead><tr><th>Strike</th><th>Price</th><th>Vol</th><th>IV</th></tr></thead>
+            <tbody>${calls.slice(0, 8).map(c=>`<tr><td>${fmt(c.strike)}</td><td>${fmt(c.lastPrice)}</td><td>${c.volume}</td><td>${(c.impliedVolatility*100).toFixed(1)}%</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+        <div>
+          <div class="tv-card-title" style="color:var(--tv-red);font-size:0.82rem;margin-bottom:8px">PUTS</div>
+          <table class="tv-table" style="font-size:0.75rem">
+            <thead><tr><th>Strike</th><th>Price</th><th>Vol</th><th>IV</th></tr></thead>
+            <tbody>${puts.slice(0, 8).map(p=>`<tr><td>${fmt(p.strike)}</td><td>${fmt(p.lastPrice)}</td><td>${p.volume}</td><td>${(p.impliedVolatility*100).toFixed(1)}%</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  // ── 9. Portfolio & Risk ──
+  async function loadPortfolio() {
+    const el = document.getElementById('port-holdings');
+    const data = await fetchJson('/api/portfolio');
+    if (!data || !data.positions || !data.positions.length) {
+      el.innerHTML = '<div style="color:var(--tv-muted);padding:14px;font-size:0.8rem">No positions added yet. Add positions above.</div>';
+      return;
+    }
+    el.innerHTML = `
+      <div style="display:flex;gap:16px;margin-bottom:14px">
+        <div>Total Value: <b class="tbl-mono">₹${fmt(data.total_value)}</b></div>
+        <div>P&L: <b class="tbl-mono ${data.total_pnl>=0?'up':'down'}">${data.total_pnl>=0?'+':''}${fmt(data.total_pnl)} (${fmt(data.total_pnl_pct)}%)</b></div>
+      </div>
+      <table class="tv-table">
+        <thead><tr><th>Symbol</th><th>Qty</th><th>Entry</th><th>Live</th><th>P&L</th><th>Action</th></tr></thead>
+        <tbody>
+          ${data.positions.map(p => `
+            <tr>
+              <td class="tbl-sym">${p.symbol}</td>
+              <td class="tbl-mono">${p.qty}</td>
+              <td class="tbl-mono">${fmt(p.entry_price)}</td>
+              <td class="tbl-mono">${fmt(p.current_price)}</td>
+              <td class="tbl-mono ${p.pnl>=0?'up':'down'}">${p.pnl>=0?'+':''}${fmt(p.pnl)} (${fmt(p.pnl_pct)}%)</td>
+              <td><button class="tv-btn tv-btn-outline" style="padding:2px 8px;font-size:0.7rem;color:var(--tv-red)" onclick="delPortfolioPos('${p.symbol}')">Remove</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  async function addPortfolioPos() {
+    const symbol = document.getElementById('port-sym').value.trim();
+    const qty = parseFloat(document.getElementById('port-qty').value) || 1;
+    const entry = parseFloat(document.getElementById('port-entry').value) || 0;
+    if (!symbol) return showToast('Enter symbol');
+
+    await fetch('/api/portfolio/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol, qty, entry_price: entry, type: 'stock' })
+    });
+    showToast(`Added ${symbol} to portfolio`);
+    loadPortfolio();
+  }
+
+  async function delPortfolioPos(sym) {
+    await fetch(`/api/portfolio/delete/${sym}`, { method: 'DELETE' });
+    showToast(`Removed ${sym}`);
+    loadPortfolio();
+  }
+
+  async function calcRiskMetrics() {
+    const cap = document.getElementById('risk-cap').value;
+    const entry = document.getElementById('risk-entry').value;
+    const sl = document.getElementById('risk-sl').value;
+    const tgt = document.getElementById('risk-tgt').value;
+    const pct = document.getElementById('risk-pct').value;
+
+    const data = await fetchJson(`/api/risk?capital=${cap}&entry=${entry}&sl=${sl}&target=${tgt}&risk_pct=${pct}`);
+    const el = document.getElementById('risk-results');
+    if (!data || data.error) {
+      el.innerHTML = '<span style="color:var(--tv-red)">Risk calculation error</span>';
+      return;
+    }
+    el.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;background:var(--tv-panel-subtle);padding:14px;border-radius:8px">
+        <div><span style="color:var(--tv-muted);font-size:0.74rem">Recommended Position Size:</span><div style="font-size:1.2rem;font-weight:700;color:var(--tv-blue)">${data.position_sizing.recommended_shares} Units</div></div>
+        <div><span style="color:var(--tv-muted);font-size:0.74rem">Max Risk Amount:</span><div style="font-size:1.2rem;font-weight:700;color:var(--tv-red)">₹${fmt(data.position_sizing.risk_amount)}</div></div>
+        <div><span style="color:var(--tv-muted);font-size:0.74rem">Risk to Reward (R:R):</span><div style="font-size:1.2rem;font-weight:700;color:var(--tv-green)">1 : ${data.risk_reward.ratio}</div></div>
+        <div><span style="color:var(--tv-muted);font-size:0.74rem">Kelly Criterion Sizing:</span><div style="font-size:1.2rem;font-weight:700;color:var(--tv-yellow)">${data.kelly_criterion.recommended_pct}%</div></div>
+      </div>
+    `;
+  }
+
+  // ── 10. TradingAgents & Backtest (claude-trading-skills & TradingAgents) ──
+  async function loadMarketRegime() {
+    const el = document.getElementById('regime-display');
+    if (!el) return;
+    el.innerHTML = '<div style="text-align:center;padding:16px"><span class="tv-spinner"></span> Assessing Nifty 50 & India VIX regime...</div>';
+    const data = await fetchJson('/api/market/regime');
+    if (!data || data.error) {
+      el.innerHTML = '<div style="color:var(--tv-red);padding:10px">Unable to load market regime.</div>';
+      return;
+    }
+
+    const nUp = data.nifty_change_1d >= 0;
+    el.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:12px">
+        <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-left:4px solid ${data.color};border-radius:8px;padding:14px">
+          <div style="font-size:0.72rem;color:var(--tv-muted);font-weight:600;text-transform:uppercase">Overall Market Regime</div>
+          <div style="font-size:1.15rem;font-weight:800;color:${data.color};margin-top:4px">${data.regime}</div>
+          <div style="font-size:0.75rem;color:var(--tv-text);margin-top:6px">${data.action}</div>
+        </div>
+
+        <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:14px">
+          <div style="font-size:0.72rem;color:var(--tv-muted);font-weight:600;text-transform:uppercase">Benchmark Nifty 50</div>
+          <div style="font-size:1.15rem;font-weight:800;color:var(--tv-text);margin-top:4px" class="tbl-mono">₹${fmt(data.nifty_price)}</div>
+          <div style="font-size:0.75rem;color:${nUp ? 'var(--tv-green)' : 'var(--tv-red)'};margin-top:4px">
+            ${nUp ? '+' : ''}${data.nifty_change_1d}% • ${data.nifty_above_ema20 ? 'Above 20 EMA (Bullish)' : 'Below 20 EMA (Cautious)'}
+          </div>
+        </div>
+
+        <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:14px">
+          <div style="font-size:0.72rem;color:var(--tv-muted);font-weight:600;text-transform:uppercase">India VIX (Volatility)</div>
+          <div style="font-size:1.15rem;font-weight:800;color:var(--tv-text);margin-top:4px" class="tbl-mono">${data.vix_value}</div>
+          <div style="font-size:0.75rem;color:var(--tv-yellow);margin-top:4px">${data.vix_status}</div>
+          <div style="font-size:0.7rem;color:var(--tv-muted);margin-top:2px">${data.vix_description}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  async function loadSectorRotation() {
+    const body = document.getElementById('sector-body');
+    if (!body) return;
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px"><span class="tv-spinner"></span> Scanning Indian sectors...</td></tr>';
+    const data = await fetchJson('/api/market/sectors');
+    if (!data || !data.length) {
+      body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:16px;color:var(--tv-muted)">No sector data available.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = data.map(s => {
+      const isUp = s.change_1d >= 0;
+      const is5dUp = s.change_5d >= 0;
+      const statusColor = s.status === 'Leading' ? 'var(--tv-green)' : s.status === 'Lagging' ? 'var(--tv-red)' : 'var(--tv-muted)';
+      const statusBg = s.status === 'Leading' ? 'var(--tv-green-bg)' : s.status === 'Lagging' ? 'var(--tv-red-bg)' : 'rgba(255,255,255,0.05)';
+      return `
+        <tr onclick="document.getElementById('debate-sym').value='${s.symbol}';runAgentDebate()">
+          <td class="tbl-sym">${s.name}</td>
+          <td style="color:var(--tv-muted);font-size:0.75rem">${s.category}</td>
+          <td class="tbl-mono">${s.price > 0 ? fmt(s.price) : '--'}</td>
+          <td class="tbl-mono ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${s.change_1d}%</td>
+          <td class="tbl-mono ${is5dUp ? 'up' : 'down'}">${is5dUp ? '+' : ''}${s.change_5d}%</td>
+          <td><span class="pattern-badge" style="background:${statusBg};color:${statusColor}">${s.status}</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function runAgentDebate() {
+    const symInput = document.getElementById('debate-sym');
+    const sym = (symInput ? symInput.value.trim() : '') || 'RELIANCE.NS';
+    const el = document.getElementById('debate-results');
+    if (!el) return;
+    el.innerHTML = `<div style="text-align:center;padding:28px"><span class="tv-spinner"></span> Convening TradingAgents dialectical debate for <b>${sym}</b>...<br><span style="font-size:0.75rem;color:var(--tv-muted);margin-top:6px;display:inline-block">Technical Analyst ➔ Bull Researcher ➔ Bear Researcher ➔ Lead Trader</span></div>`;
+
+    const data = await fetchJson(`/api/agents/debate/${sym}`);
+    if (!data || data.error) {
+      el.innerHTML = `<div style="color:var(--tv-red);padding:14px">${data.error || 'Agent debate error.'}</div>`;
+      return;
+    }
+
+    const r = data.analyst_reports;
+    const plan = data.execution_plan;
+    const isBuy = data.verdict.includes('BUY');
+    const isSell = data.verdict.includes('SELL') || data.verdict.includes('SHORT');
+    const badgeBg = isBuy ? 'var(--tv-green-bg)' : isSell ? 'var(--tv-red-bg)' : 'rgba(255,152,0,0.15)';
+
+    el.innerHTML = `
+      <!-- Lead Trader Verdict Banner -->
+      <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-left:5px solid ${data.verdict_color};border-radius:8px;padding:16px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div style="display:flex;align-items:center;gap:12px">
+            <span class="pattern-badge" style="background:${badgeBg};color:${data.verdict_color};font-size:0.95rem;padding:6px 14px;font-weight:800">${data.verdict}</span>
+            <span style="font-size:1.1rem;font-weight:700;color:var(--tv-text)">${data.symbol}</span>
+            <span style="font-family:'Roboto Mono';font-size:0.9rem;color:var(--tv-muted)">₹${fmt(data.current_price)}</span>
+          </div>
+          <div style="display:flex;gap:16px;align-items:center">
+            <div><span style="color:var(--tv-muted);font-size:0.72rem">Conviction:</span> <b style="font-size:1.05rem;color:${data.verdict_color}">${data.conviction}%</b></div>
+            <div><span style="color:var(--tv-muted);font-size:0.72rem">Risk:Reward:</span> <b style="font-size:1.05rem;color:var(--tv-yellow)">${data.risk_reward}</b></div>
+            <div><span style="color:var(--tv-muted);font-size:0.72rem">Max Allocation:</span> <b style="font-size:1.05rem;color:var(--tv-blue)">${plan.recommended_capital_allocation}</b></div>
+          </div>
+        </div>
+        <div style="margin-top:10px;font-size:0.8rem;color:var(--tv-text);line-height:1.5">
+          <b>Lead Trader Action:</b> ${plan.action_advice}
+        </div>
+      </div>
+
+      <!-- Dialectical Debate: Bull vs Bear -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+        <div style="background:rgba(8,153,129,0.06);border:1px solid rgba(8,153,129,0.25);border-radius:8px;padding:14px">
+          <div style="font-weight:700;color:var(--tv-green);font-size:0.85rem;margin-bottom:8px">🐂 Bull Researcher Agent (Thesis & Catalysts)</div>
+          <ul style="list-style:none;padding:0;font-size:0.76rem;color:var(--tv-muted);line-height:1.6">
+            ${r.bull_researcher.arguments.map(a => `<li style="margin-bottom:4px">✔ <span style="color:var(--tv-text)">${a}</span></li>`).join('')}
+          </ul>
+        </div>
+        <div style="background:rgba(242,54,69,0.06);border:1px solid rgba(242,54,69,0.25);border-radius:8px;padding:14px">
+          <div style="font-weight:700;color:var(--tv-red);font-size:0.85rem;margin-bottom:8px">🐻 Bear Researcher Agent (Adversarial Stress Test)</div>
+          <ul style="list-style:none;padding:0;font-size:0.76rem;color:var(--tv-muted);line-height:1.6">
+            ${r.bear_researcher.arguments.map(a => `<li style="margin-bottom:4px">⚠ <span style="color:var(--tv-text)">${a}</span></li>`).join('')}
+          </ul>
+        </div>
+      </div>
+
+      <!-- Execution Orders & Technical Summary -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;margin-bottom:14px">
+        <div class="target-card" style="border-top:3px solid var(--tv-blue)">
+          <div class="target-card-label">🎯 Entry Price</div>
+          <div class="target-card-val">₹${fmt(plan.entry_price)}</div>
+        </div>
+        <div class="target-card" style="border-top:3px solid var(--tv-red)">
+          <div class="target-card-label" style="color:var(--tv-red)">🛑 Invalidation SL</div>
+          <div class="target-card-val down">₹${fmt(plan.stop_loss)}</div>
+        </div>
+        <div class="target-card" style="border-top:3px solid var(--tv-green)">
+          <div class="target-card-label" style="color:var(--tv-green)">🏁 Target 1 (1.5R)</div>
+          <div class="target-card-val up">₹${fmt(plan.target_1)}</div>
+        </div>
+        <div class="target-card" style="border-top:3px solid var(--tv-green)">
+          <div class="target-card-label" style="color:var(--tv-green)">🚀 Target 2 (Runner)</div>
+          <div class="target-card-val up">₹${fmt(plan.target_2)}</div>
+        </div>
+      </div>
+
+      <!-- Technical Analyst Findings -->
+      <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:12px;font-size:0.76rem">
+        <div style="font-weight:700;color:var(--tv-text);margin-bottom:6px">🔬 Technical Analyst Report</div>
+        <ul style="list-style:none;padding:0;color:var(--tv-muted);line-height:1.6">
+          ${r.technical_analyst.findings.map(f => `<li>▸ ${f}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+  }
+
+  async function runBacktest() {
+    const symInput = document.getElementById('debate-sym');
+    const sym = (symInput ? symInput.value.trim() : '') || 'RELIANCE.NS';
+    const el = document.getElementById('backtest-results');
+    if (!el) return;
+    el.innerHTML = `<div style="text-align:center;padding:24px"><span class="tv-spinner"></span> Running zero-discretion backtest for <b>${sym}</b> (with 0.05% friction & STT)...</div>`;
+
+    const data = await fetchJson(`/api/backtest/${sym}?period=6mo`);
+    if (!data || data.error) {
+      el.innerHTML = `<div style="color:var(--tv-red);padding:12px">${data.error || 'Backtest error.'}</div>`;
+      return;
+    }
+
+    const isProfit = data.total_return_pct >= 0;
+    const isAlpha = data.alpha_pct >= 0;
+
+    el.innerHTML = `
+      <!-- Summary Metric Cards -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(135px, 1fr));gap:10px;margin-bottom:14px">
+        <div class="target-card" style="border-top:3px solid ${data.verdict_color}">
+          <div class="target-card-label">Win Rate</div>
+          <div class="target-card-val" style="color:${data.verdict_color}">${data.win_rate}%</div>
+          <div style="font-size:0.68rem;color:var(--tv-muted)">${data.total_trades} Trades</div>
+        </div>
+        <div class="target-card" style="border-top:3px solid var(--tv-blue)">
+          <div class="target-card-label">Profit Factor</div>
+          <div class="target-card-val">${data.profit_factor}</div>
+          <div style="font-size:0.68rem;color:var(--tv-muted)">Gross W/L</div>
+        </div>
+        <div class="target-card" style="border-top:3px solid ${isProfit ? 'var(--tv-green)' : 'var(--tv-red)'}">
+          <div class="target-card-label">Total Return</div>
+          <div class="target-card-val ${isProfit ? 'up' : 'down'}">${isProfit ? '+' : ''}${data.total_return_pct}%</div>
+          <div style="font-size:0.68rem;color:var(--tv-muted)">Net of Friction</div>
+        </div>
+        <div class="target-card" style="border-top:3px solid var(--tv-yellow)">
+          <div class="target-card-label">Benchmark (B&H)</div>
+          <div class="target-card-val tbl-mono">${data.benchmark_return_pct}%</div>
+          <div style="font-size:0.68rem;color:${isAlpha ? 'var(--tv-green)' : 'var(--tv-red)'}">Alpha: ${isAlpha ? '+' : ''}${data.alpha_pct}%</div>
+        </div>
+        <div class="target-card" style="border-top:3px solid var(--tv-red)">
+          <div class="target-card-label">Max Drawdown</div>
+          <div class="target-card-val down">${data.max_drawdown_pct}%</div>
+          <div style="font-size:0.68rem;color:var(--tv-muted)">Peak-to-Trough</div>
+        </div>
+        <div class="target-card" style="border-top:3px solid var(--tv-blue)">
+          <div class="target-card-label">Sharpe Ratio</div>
+          <div class="target-card-val">${data.sharpe_ratio}</div>
+          <div style="font-size:0.68rem;color:var(--tv-muted)">Risk-Adjusted</div>
+        </div>
+      </div>
+
+      <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:10px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;font-size:0.75rem">
+        <div><b>Verdict:</b> <span class="pattern-badge" style="background:rgba(255,255,255,0.08);color:${data.verdict_color};font-weight:700">${data.robustness_verdict}</span></div>
+        <div style="color:var(--tv-muted)">Friction Modeled: <b>${data.friction_applied}</b></div>
+      </div>
+
+      <!-- Trade Log -->
+      ${data.trades_history && data.trades_history.length ? `
+        <div style="font-weight:700;color:var(--tv-text);font-size:0.8rem;margin-bottom:6px">Recent Systematic Trades (Last ${data.trades_history.length})</div>
+        <div class="tv-table-wrap">
+          <table class="tv-table" style="font-size:0.74rem">
+            <thead><tr><th>Entry Date</th><th>Exit Date</th><th>Entry</th><th>Exit</th><th>P&L %</th><th>Result</th><th>Exit Reason</th></tr></thead>
+            <tbody>
+              ${data.trades_history.slice().reverse().map(t => `
+                <tr>
+                  <td class="tbl-mono">${t.entry_date}</td>
+                  <td class="tbl-mono">${t.exit_date}</td>
+                  <td class="tbl-mono">₹${fmt(t.entry_price)}</td>
+                  <td class="tbl-mono">₹${fmt(t.exit_price)}</td>
+                  <td class="tbl-mono ${t.pnl_pct >= 0 ? 'up' : 'down'}">${t.pnl_pct >= 0 ? '+' : ''}${t.pnl_pct}%</td>
+                  <td><span class="pattern-badge" style="background:${t.result === 'WIN' ? 'var(--tv-green-bg)' : 'var(--tv-red-bg)'};color:${t.result === 'WIN' ? 'var(--tv-green)' : 'var(--tv-red)'}">${t.result}</span></td>
+                  <td style="color:var(--tv-muted)">${t.exit_reason}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  async function loadSkillsCatalog() {
+    const el = document.getElementById('skills-catalog');
+    if (!el) return;
+    const data = await fetchJson('/api/skills/catalog');
+    if (!data || !data.skills) return;
+    el.innerHTML = data.skills.map(s => `
+      <div class="pattern-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-weight:700;font-size:0.88rem;color:var(--tv-text)">${s.name}</span>
+          <span class="pattern-badge" style="background:var(--tv-green-bg);color:var(--tv-green)">${s.status}</span>
+        </div>
+        <div style="font-size:0.72rem;color:var(--tv-blue);margin-bottom:6px">Source: ${s.source}</div>
+        <div style="font-size:0.74rem;color:var(--tv-muted);line-height:1.5">${s.description}</div>
+      </div>
+    `).join('');
+  }
+
+  async function runModalAgentDebate() {
+    if (!activeModalStock) return;
+    const sym = activeModalStock.symbol;
+    const debateSec = document.getElementById('modal-debate-section');
+    debateSec.style.display = 'block';
+
+    const bullEl = document.getElementById('modal-bull-args');
+    const bearEl = document.getElementById('modal-bear-args');
+    const badgeEl = document.getElementById('modal-verdict-badge');
+    const adviceEl = document.getElementById('modal-verdict-advice');
+    const convEl = document.getElementById('modal-verdict-conviction');
+
+    bullEl.innerHTML = '<li><span class="tv-spinner"></span> Gathering bullish catalysts...</li>';
+    bearEl.innerHTML = '<li><span class="tv-spinner"></span> Running adversarial stress test...</li>';
+
+    const data = await fetchJson(`/api/agents/debate/${sym}`);
+    if (!data || data.error) {
+      bullEl.innerHTML = '<li>Failed to generate bull debate.</li>';
+      bearEl.innerHTML = '<li>Failed to generate bear debate.</li>';
+      return;
+    }
+
+    const r = data.analyst_reports;
+    bullEl.innerHTML = r.bull_researcher.arguments.map(a => `<li>✔ ${a}</li>`).join('');
+    bearEl.innerHTML = r.bear_researcher.arguments.map(a => `<li>⚠ ${a}</li>`).join('');
+
+    badgeEl.innerText = data.verdict;
+    badgeEl.style.background = data.verdict_color + '22';
+    badgeEl.style.color = data.verdict_color;
+    adviceEl.innerText = data.execution_plan.action_advice;
+    convEl.innerText = `${data.conviction}%`;
+    convEl.style.color = data.verdict_color;
+  }
+
+  // ── 11. Paper Trading Engine (₹50,000 Live Market Challenge) ──
+  async function loadPaperStatus() {
+    const kpiEl = document.getElementById('paper-kpis');
+    const openEl = document.getElementById('paper-open-body');
+    const closedEl = document.getElementById('paper-closed-body');
+    const datesEl = document.getElementById('paper-challenge-dates');
+    if (!kpiEl) return;
+
+    const data = await fetchJson('/api/paper/status');
+    if (!data || data.error) {
+      kpiEl.innerHTML = `<div style="color:var(--tv-red)">${(data && data.error) || 'Failed to load paper trading status.'}</div>`;
+      return;
+    }
+
+    if (datesEl && data.start_date) {
+      datesEl.innerText = `Started: ${data.start_date}${data.target_end_date ? ' | Target End: ' + data.target_end_date : ''} • 0.05% STT/Slippage modeled`;
+    }
+
+    const pnlUp = data.total_pnl >= 0;
+    const unrlUp = data.unrealized_pnl >= 0;
+    const rlUp = data.realized_pnl >= 0;
+
+    kpiEl.innerHTML = `
+      <div class="target-card" style="border-top:3px solid var(--tv-blue)">
+        <div class="target-card-label">Total Equity</div>
+        <div class="target-card-val tbl-mono">₹${fmt(data.current_portfolio_value)}</div>
+        <div style="font-size:0.68rem;color:var(--tv-muted)">Start: ₹${fmt(data.initial_capital)}</div>
+      </div>
+      <div class="target-card" style="border-top:3px solid ${pnlUp ? 'var(--tv-green)' : 'var(--tv-red)'}">
+        <div class="target-card-label">Total P&amp;L</div>
+        <div class="target-card-val tbl-mono ${pnlUp ? 'up' : 'down'}">${pnlUp ? '+' : ''}₹${fmt(data.total_pnl)}</div>
+        <div style="font-size:0.68rem" class="${pnlUp ? 'up' : 'down'}">${pnlUp ? '+' : ''}${data.total_pnl_pct}%</div>
+      </div>
+      <div class="target-card" style="border-top:3px solid var(--tv-yellow)">
+        <div class="target-card-label">Available Cash</div>
+        <div class="target-card-val tbl-mono">₹${fmt(data.cash)}</div>
+        <div style="font-size:0.68rem;color:var(--tv-muted)">Invested: ₹${fmt(data.invested)}</div>
+      </div>
+      <div class="target-card" style="border-top:3px solid ${unrlUp ? 'var(--tv-green)' : 'var(--tv-red)'}">
+        <div class="target-card-label">Unrealized P&amp;L</div>
+        <div class="target-card-val tbl-mono ${unrlUp ? 'up' : 'down'}">${unrlUp ? '+' : ''}₹${fmt(data.unrealized_pnl)}</div>
+        <div style="font-size:0.68rem;color:var(--tv-muted)">${(data.open_positions || []).length} Open</div>
+      </div>
+      <div class="target-card" style="border-top:3px solid ${rlUp ? 'var(--tv-green)' : 'var(--tv-red)'}">
+        <div class="target-card-label">Realized P&amp;L</div>
+        <div class="target-card-val tbl-mono ${rlUp ? 'up' : 'down'}">${rlUp ? '+' : ''}₹${fmt(data.realized_pnl)}</div>
+        <div style="font-size:0.68rem;color:var(--tv-muted)">Win Rate: ${data.win_rate}%</div>
+      </div>
+      <div class="target-card" style="border-top:3px solid var(--tv-muted)">
+        <div class="target-card-label">Friction Paid</div>
+        <div class="target-card-val tbl-mono">₹${fmt(data.total_friction_paid)}</div>
+        <div style="font-size:0.68rem;color:var(--tv-muted)">STT + Slippage</div>
+      </div>
+    `;
+
+    const openPos = data.open_positions || [];
+    if (!openPos.length) {
+      openEl.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--tv-muted)">No active positions. Click "AI Auto-Scan & Trade" or place a manual order above.</td></tr>';
+    } else {
+      openEl.innerHTML = openPos.map(p => {
+        const up = p.unrealized_pnl >= 0;
+        return `
+          <tr>
+            <td class="tbl-sym" onclick="openChartWith('${p.symbol}')">${p.symbol}</td>
+            <td class="tbl-mono">${p.shares}</td>
+            <td class="tbl-mono">₹${fmt(p.entry_price)}</td>
+            <td class="tbl-mono">₹${fmt(p.current_price)}</td>
+            <td class="tbl-mono down">₹${fmt(p.stop_loss)}</td>
+            <td class="tbl-mono up">₹${fmt(p.target_1)} / ₹${fmt(p.target_2)}</td>
+            <td class="tbl-mono ${up ? 'up' : 'down'}">${up ? '+' : ''}₹${fmt(p.unrealized_pnl)} (${up ? '+' : ''}${p.unrealized_pnl_pct}%)</td>
+            <td style="font-size:0.72rem;color:var(--tv-muted);max-width:220px">${p.strategy || ''}</td>
+            <td><button class="tv-btn tv-btn-outline" style="padding:3px 9px;font-size:0.72rem;color:var(--tv-red);border-color:var(--tv-red)" onclick="closePaperPos('${p.symbol}')">Exit</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    const closed = data.closed_trades || [];
+    if (!closed.length) {
+      closedEl.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--tv-muted)">No closed paper trades yet.</td></tr>';
+    } else {
+      closedEl.innerHTML = closed.slice().reverse().map(t => {
+        const up = t.realized_pnl >= 0;
+        return `
+          <tr>
+            <td class="tbl-sym">${t.symbol}</td>
+            <td class="tbl-mono">${t.shares}</td>
+            <td class="tbl-mono">₹${fmt(t.entry_price)}</td>
+            <td class="tbl-mono">₹${fmt(t.exit_price)}</td>
+            <td class="tbl-mono ${up ? 'up' : 'down'}">${up ? '+' : ''}₹${fmt(t.realized_pnl)} (${up ? '+' : ''}${t.realized_pnl_pct}%)</td>
+            <td style="font-size:0.75rem">${t.exit_reason || ''}</td>
+            <td class="tbl-mono" style="font-size:0.72rem;color:var(--tv-muted)">${t.exit_time || ''}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+  }
+
+  async function autoScanPaperTrades() {
+    showToast('Scanning Indian stocks via TradingAgents...');
+    const res = await fetch('/api/paper/auto', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ max_new_trades: 3 })
+    }).then(r => r.json()).catch(() => ({ error: 'Network error' }));
+    if (res.error) showToast(res.error);
+    else showToast(res.message || 'Auto-scan finished');
+    loadPaperStatus();
+  }
+
+  async function executeManualPaperTrade() {
+    const symbol = document.getElementById('paper-sym').value.trim();
+    const shares = parseInt(document.getElementById('paper-qty').value) || 1;
+    const stop_loss = parseFloat(document.getElementById('paper-sl').value) || 0;
+    const target_1 = parseFloat(document.getElementById('paper-t1').value) || 0;
+    const target_2 = parseFloat(document.getElementById('paper-t2').value) || 0;
+    if (!symbol) return showToast('Enter a stock symbol');
+
+    const res = await fetch('/api/paper/trade', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol, side: 'BUY', shares, stop_loss, target_1, target_2, strategy: 'Manual Paper Order' })
+    }).then(r => r.json()).catch(() => ({ error: 'Network error' }));
+    if (res.error) showToast(res.error);
+    else showToast(`Paper BUY executed for ${res.position.symbol}`);
+    loadPaperStatus();
+  }
+
+  async function closePaperPos(sym) {
+    const res = await fetch('/api/paper/close', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: sym, reason: 'Manual Exit' })
+    }).then(r => r.json()).catch(() => ({ error: 'Network error' }));
+    if (res.error) showToast(res.error);
+    else showToast(`Closed ${sym} (P&L: ₹${fmt(res.realized_pnl)})`);
+    loadPaperStatus();
+  }
+
+  async function resetPaperAccount() {
+    const res = await fetch('/api/paper/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ capital: 50000 })
+    }).then(r => r.json()).catch(() => ({ error: 'Network error' }));
+    showToast(res.message || 'Paper account reset to ₹50,000');
+    loadPaperStatus();
+  }
+
+  // ── Initial Boot ──
+  window.addEventListener('DOMContentLoaded', () => {
+    loadMarketScanner();
+  });
+</script>
+</body>
+</html>
