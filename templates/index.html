@@ -655,6 +655,76 @@
     z-index: 9999;
     display: none;
   }
+  /* ── Responsive Grid Helper ── */
+  .grid-2-responsive {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  /* ── Mobile & Tablet Responsive Overrides ── */
+  @media (max-width: 768px) {
+    header {
+      padding: 10px 14px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .logo-sub, .search-shortcut { display: none; }
+    .search-wrapper {
+      order: 3;
+      flex: 1 1 100%;
+      max-width: 100%;
+    }
+    .header-meta {
+      margin-left: auto;
+      gap: 8px;
+    }
+    #live-clock { display: none; }
+    nav {
+      padding: 6px 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .nav-pill {
+      padding: 7px 11px;
+      font-size: 0.78rem;
+    }
+    main { padding: 12px 12px 48px; }
+    .tv-card {
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .market-grid {
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .summary-tile { padding: 12px 14px; }
+    .summary-tile-price { font-size: 1.1rem; }
+    .tv-chart-box { height: 390px; }
+    .chart-toolbar {
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 10px;
+    }
+    .tv-table-wrap { -webkit-overflow-scrolling: touch; }
+    .tv-table th, .tv-table td { padding: 9px 10px; }
+    .modal-overlay { padding: 10px; }
+    .modal-content {
+      padding: 16px;
+      max-height: 92vh;
+    }
+    #toast {
+      left: 12px;
+      right: 12px;
+      bottom: 14px;
+      text-align: center;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .grid-2-responsive { grid-template-columns: 1fr; }
+    .tv-input { min-width: 0; }
+  }
 </style>
 </head>
 <body>
@@ -1277,7 +1347,7 @@
     </div>
 
     <!-- Suri Duddella Book Patterns & Pivots in Modal -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px" id="modal-patterns-grid">
+    <div class="grid-2-responsive" style="margin-bottom:14px" id="modal-patterns-grid">
       <div style="background:var(--tv-panel-subtle);border:1px solid var(--tv-border);border-radius:8px;padding:12px">
         <div style="font-weight:700;color:var(--tv-text);font-size:0.8rem;margin-bottom:6px">📖 Suri Duddella Patterns</div>
         <div id="modal-book-pats" style="font-size:0.75rem;color:var(--tv-muted);line-height:1.4">Loading patterns...</div>
@@ -1297,7 +1367,7 @@
     <!-- Bull vs Bear Debate (TradingAgents) in Modal -->
     <div id="modal-debate-section" style="display:none;margin-bottom:14px">
       <div style="font-weight:700;color:var(--tv-text);font-size:0.84rem;margin-bottom:10px">🤖 Multi-Agent Debate (TradingAgents)</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+      <div class="grid-2-responsive" style="gap:10px;margin-bottom:10px">
         <div style="background:rgba(8,153,129,0.08);border:1px solid rgba(8,153,129,0.3);border-radius:8px;padding:12px">
           <div style="font-weight:700;color:var(--tv-green);font-size:0.78rem;margin-bottom:6px">🐂 Bull Researcher</div>
           <ul id="modal-bull-args" style="list-style:none;padding:0;font-size:0.72rem;color:var(--tv-muted);line-height:1.5"></ul>
@@ -2033,7 +2103,7 @@
     const puts = data.puts || [];
     el.innerHTML = `
       <div style="margin-bottom:10px;font-size:0.8rem;color:var(--tv-muted)">Expiry: <b>${data.selected_expiry || 'Near'}</b> | Underlying: <b>$${fmt(data.current_price)}</b></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div class="grid-2-responsive" style="gap:14px">
         <div>
           <div class="tv-card-title" style="color:var(--tv-green);font-size:0.82rem;margin-bottom:8px">CALLS</div>
           <table class="tv-table" style="font-size:0.75rem">
@@ -2233,7 +2303,7 @@
       </div>
 
       <!-- Dialectical Debate: Bull vs Bear -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div class="grid-2-responsive" style="margin-bottom:14px">
         <div style="background:rgba(8,153,129,0.06);border:1px solid rgba(8,153,129,0.25);border-radius:8px;padding:14px">
           <div style="font-weight:700;color:var(--tv-green);font-size:0.85rem;margin-bottom:8px">🐂 Bull Researcher Agent (Thesis & Catalysts)</div>
           <ul style="list-style:none;padding:0;font-size:0.76rem;color:var(--tv-muted);line-height:1.6">
